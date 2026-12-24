@@ -2,12 +2,24 @@ import configparser
 import hashlib
 import json
 import os
-from distutils.util import strtobool
 from typing import Union
 
 from sqlalchemy.engine.url import URL
 
 _FORCED_EXTRA_CONFIG_TYPES = {}
+
+
+def strtobool(value):
+    """
+    Reads a yes/no word in any case. Any other value, a number that was already
+    converted included, raises ValueError or AttributeError.
+    """
+    word = value.lower()
+    if word in ("y", "yes", "t", "true", "on", "1"):
+        return True
+    if word in ("n", "no", "f", "false", "off", "0"):
+        return False
+    raise ValueError(f"Invalid truth value: {value!r}")
 
 
 class EnvInterpolation(configparser.BasicInterpolation):
@@ -32,7 +44,7 @@ def process_string_var(value, key=None):
         elif t == "float":
             return float(value)
         elif t == "bool":
-            return bool(strtobool(value))
+            return strtobool(value)
 
     if value == "":
         return None
@@ -43,7 +55,7 @@ def process_string_var(value, key=None):
         return float(value)
 
     try:
-        return bool(strtobool(value))
+        return strtobool(value)
     except ValueError:
         return value
 
@@ -58,7 +70,7 @@ def process_boolean_str(value):
     if value == "":
         return None
 
-    return bool(strtobool(value))
+    return strtobool(value)
 
 
 def empty_str_cast(value, default=None):

@@ -1,6 +1,5 @@
 import sys
 import time
-from distutils.version import StrictVersion
 from platform import python_version
 
 import requests
@@ -11,6 +10,7 @@ from CTFd.models import Challenges, Teams, Users, db
 from CTFd.utils import get_app_config, get_config, set_config
 from CTFd.utils.config import is_setup
 from CTFd.utils.crypto import sha256
+from CTFd.utils.versions import parse_version
 
 
 def update_check(force=False):
@@ -73,9 +73,9 @@ def update_check(force=False):
             try:
                 latest = check["resource"]["tag"]
                 html_url = check["resource"]["html_url"]
-                if StrictVersion(latest) > StrictVersion(app.VERSION):
+                if parse_version(latest) > parse_version(app.VERSION):
                     set_config("version_latest", html_url)
-                elif StrictVersion(latest) <= StrictVersion(app.VERSION):
+                elif parse_version(latest) <= parse_version(app.VERSION):
                     set_config("version_latest", None)
                 next_update_check_time = check["resource"].get(
                     "next", int(time.time() + 43200)
