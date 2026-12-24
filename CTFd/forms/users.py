@@ -1,6 +1,12 @@
 from flask_babel import lazy_gettext as _l
-from wtforms import BooleanField, PasswordField, SelectField, StringField
-from wtforms.fields.html5 import EmailField
+from wtforms import (
+    BooleanField,
+    EmailField,
+    PasswordField,
+    SelectChoice,
+    SelectField,
+    StringField,
+)
 from wtforms.validators import InputRequired
 
 from CTFd.constants.config import Configs
@@ -62,7 +68,7 @@ def attach_custom_user_fields(form_cls, **kwargs):
     Function used to attach form fields to wtforms.
     Not really a great solution but is approved by wtforms.
 
-    https://wtforms.readthedocs.io/en/2.3.x/specific_problems/#dynamic-form-composition
+    https://wtforms.readthedocs.io/en/stable/specific_problems/#dynamic-form-composition
     """
     new_fields = UserFields.query.filter_by(**kwargs).all()
     for field in new_fields:
@@ -125,8 +131,8 @@ def build_user_bracket_field(form_cls, value=None):
 def attach_user_bracket_field(form_cls):
     brackets = Brackets.query.filter_by(type="users").all()
     if brackets:
-        choices = [("", "")] + [
-            (bracket.id, f"{bracket.name} - {bracket.description}")
+        choices = [SelectChoice("", "")] + [
+            SelectChoice(bracket.id, f"{bracket.name} - {bracket.description}")
             for bracket in brackets
         ]
         select_field = SelectField(
@@ -142,12 +148,12 @@ class UserSearchForm(BaseForm):
     field = SelectField(
         "Search Field",
         choices=[
-            ("name", "Name"),
-            ("id", "ID"),
-            ("email", "Email"),
-            ("affiliation", "Affiliation"),
-            ("website", "Website"),
-            ("ip", "IP Address"),
+            SelectChoice("name", "Name"),
+            SelectChoice("id", "ID"),
+            SelectChoice("email", "Email"),
+            SelectChoice("affiliation", "Affiliation"),
+            SelectChoice("website", "Website"),
+            SelectChoice("ip", "IP Address"),
         ],
         default="name",
         validators=[InputRequired()],
@@ -160,9 +166,9 @@ class PublicUserSearchForm(BaseForm):
     field = SelectField(
         _l("Search Field"),
         choices=[
-            ("name", _l("Name")),
-            ("affiliation", _l("Affiliation")),
-            ("website", _l("Website")),
+            SelectChoice("name", _l("Name")),
+            SelectChoice("affiliation", _l("Affiliation")),
+            SelectChoice("website", _l("Website")),
         ],
         default="name",
         validators=[InputRequired()],
@@ -178,12 +184,20 @@ class PublicUserSearchForm(BaseForm):
 class UserBaseForm(BaseForm):
     name = StringField("User Name", validators=[InputRequired()])
     email = EmailField("Email", validators=[InputRequired()])
-    language = SelectField(_l("Language"), choices=SELECT_LANGUAGE_LIST)
+    language = SelectField(
+        _l("Language"),
+        choices=[SelectChoice(value, label) for value, label in SELECT_LANGUAGE_LIST],
+    )
     password = PasswordField("Password")
     website = StringField("Website")
     affiliation = StringField("Affiliation")
-    country = SelectField("Country", choices=SELECT_COUNTRIES_LIST)
-    type = SelectField("Type", choices=[("user", "User"), ("admin", "Admin")])
+    country = SelectField(
+        "Country",
+        choices=[SelectChoice(value, label) for value, label in SELECT_COUNTRIES_LIST],
+    )
+    type = SelectField(
+        "Type", choices=[SelectChoice("user", "User"), SelectChoice("admin", "Admin")]
+    )
     verified = BooleanField("Verified")
     hidden = BooleanField("Hidden")
     banned = BooleanField("Banned")

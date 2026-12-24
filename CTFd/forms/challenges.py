@@ -1,4 +1,4 @@
-from wtforms import MultipleFileField, SelectField, StringField
+from wtforms import MultipleFileField, SelectChoice, SelectField, StringField
 from wtforms.validators import InputRequired
 
 from CTFd.forms import BaseForm
@@ -9,10 +9,10 @@ class ChallengeSearchForm(BaseForm):
     field = SelectField(
         "Search Field",
         choices=[
-            ("name", "Name"),
-            ("id", "ID"),
-            ("category", "Category"),
-            ("type", "Type"),
+            SelectChoice("name", "Name"),
+            SelectChoice("id", "ID"),
+            SelectChoice("category", "Category"),
+            SelectChoice("type", "Type"),
         ],
         default="name",
         validators=[InputRequired()],

@@ -91,7 +91,7 @@
 							{{ form.captain_id.label }}
 							{% for member in team.members %}
 								{# Append members to the select choices #}
-								{% set _ = form.captain_id.choices.append((member.id, member.name)) %}
+								{% set _ = form.captain_id.choices.append(Forms.teams.SelectChoice(member.id, member.name)) %}
 							{% endfor %}
 							{{ form.captain_id(class="form-control custom-select") }}
 						</div>

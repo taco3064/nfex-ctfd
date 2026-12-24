@@ -1,4 +1,4 @@
-from wtforms import BooleanField, RadioField, StringField, TextAreaField
+from wtforms import BooleanField, RadioField, SelectChoice, StringField, TextAreaField
 from wtforms.validators import InputRequired
 
 from CTFd.forms import BaseForm
@@ -13,10 +13,16 @@ class NotificationForm(BaseForm):
     )
     type = RadioField(
         "Notification Type",
-        choices=[("toast", "Toast"), ("alert", "Alert"), ("background", "Background")],
+        choices=[
+            SelectChoice("toast", "Toast"),
+            SelectChoice("alert", "Alert"),
+            SelectChoice("background", "Background"),
+        ],
         default="toast",
         description="What type of notification users receive",
         validators=[InputRequired()],
+        # Keep the radio buttons free of the HTML "required" attribute
+        render_kw={"required": False},
     )
     sound = BooleanField(
         "Play Sound",

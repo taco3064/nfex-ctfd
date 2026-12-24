@@ -1,6 +1,14 @@
-from wtforms import BooleanField, FileField, SelectField, StringField, TextAreaField
-from wtforms.fields.html5 import IntegerField, URLField
-from wtforms.widgets.html5 import NumberInput
+from wtforms import (
+    BooleanField,
+    FileField,
+    IntegerField,
+    SelectChoice,
+    SelectField,
+    StringField,
+    TextAreaField,
+    URLField,
+)
+from wtforms.widgets import NumberInput
 
 from CTFd.constants.config import (
     AccountVisibilityTypes,
@@ -60,7 +68,7 @@ class AccountSettingsForm(BaseForm):
     team_creation = SelectField(
         "Team Creation",
         description="Control whether users can create their own teams (Teams mode only)",
-        choices=[("true", "Enabled"), ("false", "Disabled")],
+        choices=[SelectChoice("true", "Enabled"), SelectChoice("false", "Disabled")],
         default="true",
     )
     team_size = IntegerField(
@@ -85,22 +93,22 @@ class AccountSettingsForm(BaseForm):
     verify_emails = SelectField(
         "Verify Emails",
         description="Control whether users must confirm their email addresses before playing",
-        choices=[("true", "Enabled"), ("false", "Disabled")],
+        choices=[SelectChoice("true", "Enabled"), SelectChoice("false", "Disabled")],
         default="false",
     )
     team_disbanding = SelectField(
         "Team Disbanding",
         description="Control whether team captains are allowed to disband their own teams",
         choices=[
-            ("inactive_only", "Enabled for Inactive Teams"),
-            ("disabled", "Disabled"),
+            SelectChoice("inactive_only", "Enabled for Inactive Teams"),
+            SelectChoice("disabled", "Disabled"),
         ],
         default="inactive_only",
     )
     name_changes = SelectField(
         "Name Changes",
         description="Control whether users and teams can change their names",
-        choices=[("true", "Enabled"), ("false", "Disabled")],
+        choices=[SelectChoice("true", "Enabled"), SelectChoice("false", "Disabled")],
         default="true",
     )
     incorrect_submissions_per_min = IntegerField(
@@ -113,7 +121,10 @@ class AccountSettingsForm(BaseForm):
 
 
 class ExportCSVForm(BaseForm):
-    table = SelectField("Database Table", choices=get_dumpable_tables())
+    table = SelectField(
+        "Database Table",
+        choices=[SelectChoice(value, label) for value, label in get_dumpable_tables()],
+    )
     submit = SubmitField("Download CSV")
 
 
@@ -121,10 +132,10 @@ class ImportCSVForm(BaseForm):
     csv_type = SelectField(
         "CSV Type",
         choices=[
-            ("users", "Users"),
-            ("teams", "Teams"),
-            ("users+teams", "Users with Teams"),
-            ("challenges", "Challenges"),
+            SelectChoice("users", "Users"),
+            SelectChoice("teams", "Teams"),
+            SelectChoice("users+teams", "Users with Teams"),
+            SelectChoice("challenges", "Challenges"),
         ],
         description="Type of CSV data",
     )
@@ -135,7 +146,7 @@ class SocialSettingsForm(BaseForm):
     social_shares = SelectField(
         "Social Shares",
         description="Enable or Disable social sharing links for challenge solves",
-        choices=[("true", "Enabled"), ("false", "Disabled")],
+        choices=[SelectChoice("true", "Enabled"), SelectChoice("false", "Disabled")],
         default="true",
     )
     social_share_solve_template = TextAreaField(
@@ -170,13 +181,16 @@ class ChallengeSettingsForm(BaseForm):
     view_self_submissions = SelectField(
         "View Self Submissions",
         description="Allow users to view their previous submissions",
-        choices=[("true", "Enabled"), ("false", "Disabled")],
+        choices=[SelectChoice("true", "Enabled"), SelectChoice("false", "Disabled")],
         default="false",
     )
     max_attempts_behavior = SelectField(
         "Max Attempts Behavior",
         description="Set Max Attempts behavior to be a lockout or a timeout",
-        choices=[("lockout", "lockout"), ("timeout", "timeout")],
+        choices=[
+            SelectChoice("lockout", "lockout"),
+            SelectChoice("timeout", "timeout"),
+        ],
         default="lockout",
     )
     max_attempts_timeout = IntegerField(
@@ -187,19 +201,21 @@ class ChallengeSettingsForm(BaseForm):
     hints_free_public_access = SelectField(
         "Hints Free Public Access",
         description="Control whether users must be logged in to see free hints (hints without cost or requirements)",
-        choices=[("true", "Enabled"), ("false", "Disabled")],
+        choices=[SelectChoice("true", "Enabled"), SelectChoice("false", "Disabled")],
         default="false",
     )
     challenge_ratings = SelectField(
         "Challenge Ratings",
         description="Control who can see and submit challenge ratings",
         choices=[
-            ("public", "Public (users can submit ratings and see aggregated ratings)"),
-            (
+            SelectChoice(
+                "public", "Public (users can submit ratings and see aggregated ratings)"
+            ),
+            SelectChoice(
                 "private",
                 "Private (users can submit ratings but cannot see aggregated ratings)",
             ),
-            (
+            SelectChoice(
                 "disabled",
                 "Disabled (users cannot submit ratings or see aggregated ratings)",
             ),
@@ -213,9 +229,9 @@ class VisibilitySettingsForm(BaseForm):
         "Challenge Visibility",
         description="Control whether users must be logged in to see challenges",
         choices=[
-            (ChallengeVisibilityTypes.PUBLIC, "Public"),
-            (ChallengeVisibilityTypes.PRIVATE, "Private"),
-            (ChallengeVisibilityTypes.ADMINS, "Admins Only"),
+            SelectChoice(ChallengeVisibilityTypes.PUBLIC, "Public"),
+            SelectChoice(ChallengeVisibilityTypes.PRIVATE, "Private"),
+            SelectChoice(ChallengeVisibilityTypes.ADMINS, "Admins Only"),
         ],
         default=ChallengeVisibilityTypes.PRIVATE,
     )
@@ -223,9 +239,9 @@ class VisibilitySettingsForm(BaseForm):
         "Account Visibility",
         description="Control whether accounts (users & teams) are shown to everyone, only to authenticated users, or only to admins",
         choices=[
-            (AccountVisibilityTypes.PUBLIC, "Public"),
-            (AccountVisibilityTypes.PRIVATE, "Private"),
-            (AccountVisibilityTypes.ADMINS, "Admins Only"),
+            SelectChoice(AccountVisibilityTypes.PUBLIC, "Public"),
+            SelectChoice(AccountVisibilityTypes.PRIVATE, "Private"),
+            SelectChoice(AccountVisibilityTypes.ADMINS, "Admins Only"),
         ],
         default=AccountVisibilityTypes.PUBLIC,
     )
@@ -233,10 +249,10 @@ class VisibilitySettingsForm(BaseForm):
         "Score Visibility",
         description="Control whether solves/score are shown to the public, to logged in users, hidden to all non-admins, or only shown to admins",
         choices=[
-            (ScoreVisibilityTypes.PUBLIC, "Public"),
-            (ScoreVisibilityTypes.PRIVATE, "Private"),
-            (ScoreVisibilityTypes.HIDDEN, "Hidden"),
-            (ScoreVisibilityTypes.ADMINS, "Admins Only"),
+            SelectChoice(ScoreVisibilityTypes.PUBLIC, "Public"),
+            SelectChoice(ScoreVisibilityTypes.PRIVATE, "Private"),
+            SelectChoice(ScoreVisibilityTypes.HIDDEN, "Hidden"),
+            SelectChoice(ScoreVisibilityTypes.ADMINS, "Admins Only"),
         ],
         default=ScoreVisibilityTypes.PUBLIC,
     )
@@ -244,9 +260,9 @@ class VisibilitySettingsForm(BaseForm):
         "Registration Visibility",
         description="Control whether registration is enabled for everyone or disabled",
         choices=[
-            (RegistrationVisibilityTypes.PUBLIC, "Public"),
-            (RegistrationVisibilityTypes.PRIVATE, "Private"),
-            (RegistrationVisibilityTypes.MLC, "MajorLeagueCyber Only"),
+            SelectChoice(RegistrationVisibilityTypes.PUBLIC, "Public"),
+            SelectChoice(RegistrationVisibilityTypes.PRIVATE, "Private"),
+            SelectChoice(RegistrationVisibilityTypes.MLC, "MajorLeagueCyber Only"),
         ],
         default=RegistrationVisibilityTypes.PUBLIC,
     )
@@ -256,7 +272,7 @@ class LocalizationForm(BaseForm):
     default_locale = SelectField(
         "Default Language",
         description="Language to use if a user does not specify a language in their account settings. By default, CTFd will auto-detect the user's preferred language.",
-        choices=SELECT_LANGUAGE_LIST,
+        choices=[SelectChoice(value, label) for value, label in SELECT_LANGUAGE_LIST],
     )
 
 

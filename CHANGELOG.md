@@ -68,6 +68,16 @@ These names are gone, most of them ones that passlib had marked as deprecated, m
 - A Redis server that does not answer within 5 seconds now causes an error. `?socket_timeout=` in `REDIS_URL` changes the limit
 - Redis servers older than version 6 still work, but a warning is logged for each new connection. `?protocol=2` in `REDIS_URL` avoids it
 
+**Dependencies**
+
+- WTForms has been upgraded from 2.3.3 to 3.3.2. Plugin and theme authors should note:
+  - Imports from `wtforms.fields.html5` must now come from `wtforms`, and imports from `wtforms.widgets.html5` from `wtforms.widgets`
+  - Choices of select and radio fields should be `SelectChoice` objects. Tuples still work with 3.3 but are deprecated. A dictionary of choices works only with plain string labels, not translated ones
+  - A theme that adds members to the team captain field should append `Forms.teams.SelectChoice(member.id, member.name)`. Appending a tuple still works with 3.3
+  - Forms based on `BaseForm` still report `False` for the `required` flag of an optional field. A form based directly on `wtforms.Form` reports `None`
+  - A plugin's own required radio field now renders the `required` attribute, and its own required hidden field no longer does
+  - The main label of a radio field no longer has a `for` attribute
+
 # 3.8.9 / 2026-10-21
 
 **Security**

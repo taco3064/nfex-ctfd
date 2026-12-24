@@ -2,6 +2,7 @@ from wtforms import (
     BooleanField,
     HiddenField,
     MultipleFileField,
+    SelectChoice,
     SelectField,
     StringField,
     TextAreaField,
@@ -25,14 +26,14 @@ class PageEditForm(BaseForm):
     content = TextAreaField("Content")
     format = SelectField(
         "Format",
-        choices=[("markdown", "Markdown"), ("html", "HTML")],
+        choices=[SelectChoice("markdown", "Markdown"), SelectChoice("html", "HTML")],
         default="markdown",
         validators=[InputRequired()],
         description="The markup format used to render the page",
     )
     link_target = SelectField(
         "Target",
-        choices=[("", "Current Page"), ("_blank", "New Tab")],
+        choices=[SelectChoice("", "Current Page"), SelectChoice("_blank", "New Tab")],
         default="",
         validators=[],
         description="Context to open page in",
@@ -45,4 +46,10 @@ class PageFilesUploadForm(BaseForm):
         description="Attach multiple files using Control+Click or Cmd+Click.",
         validators=[InputRequired()],
     )
-    type = HiddenField("Page Type", default="page", validators=[InputRequired()])
+    # WTForms leaves "required" off hidden inputs, so ask for it explicitly
+    type = HiddenField(
+        "Page Type",
+        default="page",
+        validators=[InputRequired()],
+        render_kw={"required": True},
+    )

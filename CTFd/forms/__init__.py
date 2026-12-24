@@ -15,6 +15,14 @@ class BaseForm(Form):
         csrf_class = CTFdCSRF
         csrf_field_name = "nonce"
 
+        def bind_field(self, form, unbound_field, options):
+            field = super().bind_field(form, unbound_field, options)
+            # WTForms reads an unset flag as None. Themes test for False to mark
+            # a field as optional, including fields attached at run time.
+            if field.flags.required is None:
+                field.flags.required = False
+            return field
+
 
 class _FormsWrapper:
     pass

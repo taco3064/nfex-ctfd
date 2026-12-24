@@ -12,7 +12,7 @@ def LanguageForm(*args, **kwargs):
 
         language = RadioField(
             "",
-            choices=LANGUAGE_NAMES.items(),
+            choices=LANGUAGE_NAMES,
             default=get_locale(),
         )
 

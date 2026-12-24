@@ -1,7 +1,14 @@
 from flask import session
 from flask_babel import lazy_gettext as _l
-from wtforms import PasswordField, SelectField, StringField, TextAreaField
-from wtforms.fields.html5 import DateField, URLField
+from wtforms import (
+    DateField,
+    PasswordField,
+    SelectChoice,
+    SelectField,
+    StringField,
+    TextAreaField,
+    URLField,
+)
 
 from CTFd.constants.languages import SELECT_LANGUAGE_LIST
 from CTFd.forms import BaseForm
@@ -20,12 +27,22 @@ def SettingsForm(*args, **kwargs):
     class _SettingsForm(BaseForm):
         name = StringField(_l("User Name"))
         email = StringField(_l("Email"))
-        language = SelectField(_l("Language"), choices=SELECT_LANGUAGE_LIST)
+        language = SelectField(
+            _l("Language"),
+            choices=[
+                SelectChoice(value, label) for value, label in SELECT_LANGUAGE_LIST
+            ],
+        )
         password = PasswordField(_l("Password"))
         confirm = PasswordField(_l("Current Password"))
         affiliation = StringField(_l("Affiliation"))
         website = URLField(_l("Website"))
-        country = SelectField(_l("Country"), choices=SELECT_COUNTRIES_LIST)
+        country = SelectField(
+            _l("Country"),
+            choices=[
+                SelectChoice(value, label) for value, label in SELECT_COUNTRIES_LIST
+            ],
+        )
         submit = SubmitField(_l("Submit"))
 
         @property

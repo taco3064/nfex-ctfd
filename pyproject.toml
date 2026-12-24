@@ -30,7 +30,7 @@ dependencies = [
     "boto3==1.45.2",
     "marshmallow==2.21.0",
     "pydantic==2.14.4",
-    "WTForms==2.3.3",
+    "WTForms==3.3.2",
     "python-geoacumen-city==2026.12.16",
     "maxminddb==3.3.0",
     "tenacity==9.2.1",

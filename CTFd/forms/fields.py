@@ -3,15 +3,13 @@ from wtforms import SubmitField as _SubmitField
 
 class SubmitField(_SubmitField):
     """
-    This custom SubmitField exists because wtforms is dumb.
+    A submit button that is named "_submit" unless another name is given.
 
-    See https://github.com/wtforms/wtforms/issues/205, https://github.com/wtforms/wtforms/issues/36
-    The .submit() handler in JS will break if the form has an input with the name or id of "submit" so submit fields need to be changed.
+    A form control named or identified as "submit" hides the browser's
+    form.submit() method from JavaScript, and WTForms names a field after its
+    attribute, which is usually "submit".
     """
 
-    def __init__(self, *args, **kwargs):
-        name = kwargs.pop("name", "_submit")
-        super().__init__(*args, **kwargs)
-        if self.name == "submit" or name:
-            self.id = name
-            self.name = name
+    def __new__(cls, *args, **kwargs):
+        kwargs.setdefault("name", "_submit")
+        return super().__new__(cls, *args, **kwargs)
