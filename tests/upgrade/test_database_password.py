@@ -123,7 +123,7 @@ def test_connections_receive_the_password(form, password):
     database = str(uuid.uuid4())
     url = server_url(database)
     # The test server with an invented password. The listener below records it
-    # and only then puts in the real one.
+    # and connects with the real one.
     test_url = url.set(drivername=TEST_URL.drivername)
     uri = configured_uri(form, password, test_url)
     received = []
@@ -131,7 +131,9 @@ def test_connections_receive_the_password(form, password):
     def record_password(dialect, connection_record, args, params):
         key = "passwd" if "passwd" in params else "password"
         received.append(params.get(key))
-        params[key] = TEST_URL.password
+        # Connect with a copy. The engine hands the same dict to every later
+        # connection, which would then be recorded with the real password.
+        return dialect.connect(*args, **{**params, key: TEST_URL.password})
 
     event.listen(Engine, "do_connect", record_password)
     try:
