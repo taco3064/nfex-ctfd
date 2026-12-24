@@ -1,5 +1,7 @@
 import datetime
 
+from sqlalchemy import func, select
+
 from CTFd.models import SolutionFiles, Unlocks
 from tests.helpers import (
     create_ctfd,
@@ -68,7 +70,7 @@ def test_unlock_hint_for_scheduled_challenge_is_404():
                 json={"target": hint_id, "type": "hints"},
             )
             assert r.status_code == 404
-            assert Unlocks.query.count() == 0
+            assert app.db.session.scalar(select(func.count()).select_from(Unlocks)) == 0
     destroy_ctfd(app)
 
 
@@ -87,5 +89,5 @@ def test_unlock_solution_for_scheduled_challenge_is_404():
                 json={"target": solution_id, "type": "solutions"},
             )
             assert r.status_code == 404
-            assert Unlocks.query.count() == 0
+            assert app.db.session.scalar(select(func.count()).select_from(Unlocks)) == 0
     destroy_ctfd(app)

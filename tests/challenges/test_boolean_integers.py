@@ -6,8 +6,9 @@
 """
 
 import pytest
+from sqlalchemy import select
 
-from CTFd.models import Challenges
+from CTFd.models import Challenges, db
 from CTFd.plugins.challenges.integers import INTEGER_FIELDS, booleans_to_integers
 from tests.helpers import (
     create_ctfd,
@@ -44,7 +45,9 @@ def test_booleans_to_integers_leaves_everything_else():
 
 
 def assert_stored(challenge_id, expected):
-    challenge = Challenges.query.filter_by(id=challenge_id).first()
+    challenge = db.session.scalars(
+        select(Challenges).filter_by(id=challenge_id).limit(1)
+    ).first()
     for field, value in expected.items():
         stored = getattr(challenge, field)
         assert type(stored) is int, field

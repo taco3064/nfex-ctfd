@@ -6,6 +6,7 @@ from datetime import datetime, timedelta
 import pytest
 from freezegun import freeze_time
 from redis.exceptions import ConnectionError
+from sqlalchemy import func, select
 
 from CTFd.config import TestingConfig
 from CTFd.models import Challenges, Fails, Ratelimiteds, Solves
@@ -252,7 +253,9 @@ def test_challenges_with_max_attempts():
         register_user(app)
         client = login_as_user(app)
         chal = gen_challenge(app.db)
-        chal = Challenges.query.filter_by(id=chal.id).first()
+        chal = app.db.session.scalars(
+            select(Challenges).filter_by(id=chal.id).limit(1)
+        ).first()
         chal_id = chal.id
         chal.max_attempts = 3
         app.db.session.commit()
@@ -262,7 +265,7 @@ def test_challenges_with_max_attempts():
             data = {"submission": "notflag", "challenge_id": chal_id}
             r = client.post("/api/v1/challenges/attempt", json=data)
 
-        wrong_keys = Fails.query.count()
+        wrong_keys = app.db.session.scalar(select(func.count()).select_from(Fails))
         assert wrong_keys == 3
 
         data = {"submission": "flag", "challenge_id": chal_id}
@@ -273,7 +276,7 @@ def test_challenges_with_max_attempts():
         assert resp.get("status") == "ratelimited"
         assert resp.get("message") == "Not accepted. You have 0 tries remaining"
 
-        solves = Solves.query.count()
+        solves = app.db.session.scalar(select(func.count()).select_from(Solves))
         assert solves == 0
     destroy_ctfd(app)
 
@@ -298,7 +301,9 @@ def test_challenges_with_max_attempts_one_race():
         register_user(app)
         client = login_as_user(app)
         chal = gen_challenge(app.db)
-        chal = Challenges.query.filter_by(id=chal.id).first()
+        chal = app.db.session.scalars(
+            select(Challenges).filter_by(id=chal.id).limit(1)
+        ).first()
         chal_id = chal.id
         chal.max_attempts = 1
         app.db.session.commit()
@@ -339,8 +344,8 @@ def test_challenges_with_max_attempts_one_race():
         assert len(statuses) == wrong_attempts
         assert statuses.count("incorrect") == 1
         assert statuses.count("ratelimited") == wrong_attempts - 1
-        assert Fails.query.count() == 1
-        assert Solves.query.count() == 0
+        assert app.db.session.scalar(select(func.count()).select_from(Fails)) == 1
+        assert app.db.session.scalar(select(func.count()).select_from(Solves)) == 0
     destroy_ctfd(app)
 
 
@@ -355,7 +360,9 @@ def test_challenges_with_max_attempts_timeout_behavior():
         register_user(app)
         client = login_as_user(app)
         chal = gen_challenge(app.db)
-        chal = Challenges.query.filter_by(id=chal.id).first()
+        chal = app.db.session.scalars(
+            select(Challenges).filter_by(id=chal.id).limit(1)
+        ).first()
         chal_id = chal.id
         chal.max_attempts = 2
         app.db.session.commit()
@@ -408,7 +415,9 @@ def test_challenges_with_max_attempts_timeout_ratelimit():
 
         # Challenge 1 with max_attempts = 5
         chal1 = gen_challenge(app.db)
-        chal1_obj = Challenges.query.filter_by(id=chal1.id).first()
+        chal1_obj = app.db.session.scalars(
+            select(Challenges).filter_by(id=chal1.id).limit(1)
+        ).first()
         chal1_obj.max_attempts = 5
         app.db.session.commit()
         gen_flag(app.db, challenge_id=chal1.id, content="flag1")
@@ -448,8 +457,10 @@ def test_challenges_with_max_attempts_timeout_ratelimit():
                     assert "You're submitting flags too fast" in resp.get("message")
 
             # Check counts
-            wrong_keys = Fails.query.count()
-            ratelimiteds = Ratelimiteds.query.count()
+            wrong_keys = app.db.session.scalar(select(func.count()).select_from(Fails))
+            ratelimiteds = app.db.session.scalar(
+                select(func.count()).select_from(Ratelimiteds)
+            )
             assert wrong_keys == 10
             assert (
                 ratelimiteds == 2
@@ -465,7 +476,9 @@ def test_challenges_with_max_attempts_timeout_ratelimit():
             assert resp.get("status") == "ratelimited"
             assert "Try again in 30 seconds" in resp.get("message")
 
-            ratelimiteds = Ratelimiteds.query.count()
+            ratelimiteds = app.db.session.scalar(
+                select(func.count()).select_from(Ratelimiteds)
+            )
             assert ratelimiteds == 3  # Another ratelimit entry
 
         # After 60 seconds, both ratelimits should be released
@@ -479,7 +492,7 @@ def test_challenges_with_max_attempts_timeout_ratelimit():
             assert resp.get("message") == "Correct"
 
             # Verify solve was recorded
-            solves = Solves.query.count()
+            solves = app.db.session.scalar(select(func.count()).select_from(Solves))
             assert solves == 1
     destroy_ctfd(app)
 
@@ -494,7 +507,9 @@ def test_challenges_max_attempts_timeout_config_change():
         register_user(app)
         client = login_as_user(app)
         chal = gen_challenge(app.db)
-        chal = Challenges.query.filter_by(id=chal.id).first()
+        chal = app.db.session.scalars(
+            select(Challenges).filter_by(id=chal.id).limit(1)
+        ).first()
         chal_id = chal.id
         chal.max_attempts = 3
         app.db.session.commit()
@@ -530,14 +545,16 @@ def test_challenges_max_attempts_timeout_config_change():
             assert resp.get("message") == "Correct"
 
         # Verify solve was recorded
-        solves = Solves.query.count()
+        solves = app.db.session.scalar(select(func.count()).select_from(Solves))
         assert solves == 1
 
         # Verify the fail count is still accurate (3 fails from before)
-        fails = Fails.query.count()
+        fails = app.db.session.scalar(select(func.count()).select_from(Fails))
         assert fails == 3
 
-        ratelimiteds = Ratelimiteds.query.count()
+        ratelimiteds = app.db.session.scalar(
+            select(func.count()).select_from(Ratelimiteds)
+        )
         assert ratelimiteds == 1
     destroy_ctfd(app)
 
@@ -557,8 +574,10 @@ def test_challenge_kpm_limit_no_freeze():
                 data = {"submission": "notflag", "challenge_id": chal_id}
             client.post("/api/v1/challenges/attempt", json=data)
 
-        wrong_keys = Fails.query.count()
-        ratelimiteds = Ratelimiteds.query.count()
+        wrong_keys = app.db.session.scalar(select(func.count()).select_from(Fails))
+        ratelimiteds = app.db.session.scalar(
+            select(func.count()).select_from(Ratelimiteds)
+        )
         assert wrong_keys == 10
         assert ratelimiteds == 1
 
@@ -568,8 +587,10 @@ def test_challenge_kpm_limit_no_freeze():
             r = client.post("/api/v1/challenges/attempt", json=data)
             assert r.status_code == 429
 
-            wrong_keys = Fails.query.count()
-            ratelimiteds = Ratelimiteds.query.count()
+            wrong_keys = app.db.session.scalar(select(func.count()).select_from(Fails))
+            ratelimiteds = app.db.session.scalar(
+                select(func.count()).select_from(Ratelimiteds)
+            )
             assert wrong_keys == 10
             assert ratelimiteds == 2
 
@@ -580,7 +601,7 @@ def test_challenge_kpm_limit_no_freeze():
                 == "You're submitting flags too fast. Try again in 60 seconds."
             )
 
-        solves = Solves.query.count()
+        solves = app.db.session.scalar(select(func.count()).select_from(Solves))
         assert solves == 0
     destroy_ctfd(app)
 
@@ -604,8 +625,10 @@ def test_challenge_kpm_limit_freeze_time():
                     data = {"submission": "notflag", "challenge_id": chal_id}
                 r = client.post("/api/v1/challenges/attempt", json=data)
 
-            wrong_keys = Fails.query.count()
-            ratelimiteds = Ratelimiteds.query.count()
+            wrong_keys = app.db.session.scalar(select(func.count()).select_from(Fails))
+            ratelimiteds = app.db.session.scalar(
+                select(func.count()).select_from(Ratelimiteds)
+            )
             assert wrong_keys == 10
             assert ratelimiteds == 1
 
@@ -615,8 +638,10 @@ def test_challenge_kpm_limit_freeze_time():
             r = client.post("/api/v1/challenges/attempt", json=data)
             assert r.status_code == 429
 
-            wrong_keys = Fails.query.count()
-            ratelimiteds = Ratelimiteds.query.count()
+            wrong_keys = app.db.session.scalar(select(func.count()).select_from(Fails))
+            ratelimiteds = app.db.session.scalar(
+                select(func.count()).select_from(Ratelimiteds)
+            )
             assert wrong_keys == 10
             assert ratelimiteds == 2
 
@@ -638,8 +663,10 @@ def test_challenge_kpm_limit_freeze_time():
             data = {"submission": "notflag", "challenge_id": chal_id}
             client.post("/api/v1/challenges/attempt", json=data)
 
-            wrong_keys = Fails.query.count()
-            ratelimiteds = Ratelimiteds.query.count()
+            wrong_keys = app.db.session.scalar(select(func.count()).select_from(Fails))
+            ratelimiteds = app.db.session.scalar(
+                select(func.count()).select_from(Ratelimiteds)
+            )
             assert wrong_keys == 20
             assert ratelimiteds == 3
     destroy_ctfd(app)
@@ -686,7 +713,7 @@ def test_hidden_challenge_is_unreachable():
         gen_flag(app.db, challenge_id=chal.id, content="flag")
         chal_id = chal.id
 
-        assert Challenges.query.count() == 1
+        assert app.db.session.scalar(select(func.count()).select_from(Challenges)) == 1
 
         r = client.get("/api/v1/challenges", json="")
         data = r.get_json().get("data")
@@ -706,10 +733,10 @@ def test_hidden_challenge_is_unreachable():
         assert r.status_code == 404
         assert r.get_json().get("data") is None
 
-        solves = Solves.query.count()
+        solves = app.db.session.scalar(select(func.count()).select_from(Solves))
         assert solves == 0
 
-        wrong_keys = Fails.query.count()
+        wrong_keys = app.db.session.scalar(select(func.count()).select_from(Fails))
         assert wrong_keys == 0
     destroy_ctfd(app)
 
@@ -728,10 +755,10 @@ def test_hidden_challenge_is_unsolveable():
         r = client.post("/api/v1/challenges/attempt", json=data)
         assert r.status_code == 404
 
-        solves = Solves.query.count()
+        solves = app.db.session.scalar(select(func.count()).select_from(Solves))
         assert solves == 0
 
-        wrong_keys = Fails.query.count()
+        wrong_keys = app.db.session.scalar(select(func.count()).select_from(Fails))
         assert wrong_keys == 0
     destroy_ctfd(app)
 
@@ -860,11 +887,11 @@ def test_challenges_cannot_be_solved_while_paused():
         assert resp["message"] == "CTFd is paused"
 
         # There are no solves saved
-        solves = Solves.query.count()
+        solves = app.db.session.scalar(select(func.count()).select_from(Solves))
         assert solves == 0
 
         # There are no wrong keys saved
-        wrong_keys = Fails.query.count()
+        wrong_keys = app.db.session.scalar(select(func.count()).select_from(Fails))
         assert wrong_keys == 0
     destroy_ctfd(app)
 
@@ -899,7 +926,7 @@ def test_challenge_board_under_view_after_ctf():
             data = {"submission": "flag", "challenge_id": 2}
             r = client.post("/api/v1/challenges/attempt", json=data)
             assert r.status_code == 403
-            assert Solves.query.count() == 0
+            assert app.db.session.scalar(select(func.count()).select_from(Solves)) == 0
 
         # CTF is ongoing. Normal operation.
         with freeze_time("2017-10-5"):
@@ -911,7 +938,7 @@ def test_challenge_board_under_view_after_ctf():
             r = client.post("/api/v1/challenges/attempt", json=data)
             assert r.status_code == 200
             assert r.get_json()["data"]["status"] == "correct"
-            assert Solves.query.count() == 1
+            assert app.db.session.scalar(select(func.count()).select_from(Solves)) == 1
 
         # CTF is now over. There should be a message and challenges should show submission status but not store solves
         with freeze_time("2017-10-7"):
@@ -923,7 +950,7 @@ def test_challenge_board_under_view_after_ctf():
             r = client.post("/api/v1/challenges/attempt", json=data)
             assert r.status_code == 200
             assert r.get_json()["data"]["status"] == "correct"
-            assert Solves.query.count() == 1
+            assert app.db.session.scalar(select(func.count()).select_from(Solves)) == 1
     destroy_ctfd(app)
 
 
@@ -958,13 +985,13 @@ def test_challenges_under_view_after_ctf():
         r = client.post("/api/v1/challenges/attempt", json=data)
         assert r.status_code == 403
         assert r.get_json().get("data") is None
-        assert Solves.query.count() == 0
+        assert app.db.session.scalar(select(func.count()).select_from(Solves)) == 0
 
         data = {"submission": "notflag", "challenge_id": 1}
         r = client.post("/api/v1/challenges/attempt", json=data)
         assert r.status_code == 403
         assert r.get_json().get("data") is None
-        assert Fails.query.count() == 0
+        assert app.db.session.scalar(select(func.count()).select_from(Fails)) == 0
 
         set_config("view_after_ctf", True)
 
@@ -983,13 +1010,13 @@ def test_challenges_under_view_after_ctf():
         r = client.post("/api/v1/challenges/attempt", json=data)
         assert r.status_code == 200
         assert r.get_json()["data"]["status"] == "correct"
-        assert Solves.query.count() == 0
+        assert app.db.session.scalar(select(func.count()).select_from(Solves)) == 0
 
         data = {"submission": "notflag", "challenge_id": 1}
         r = client.post("/api/v1/challenges/attempt", json=data)
         assert r.status_code == 200
         assert r.get_json()["data"]["status"] == "incorrect"
-        assert Fails.query.count() == 0
+        assert app.db.session.scalar(select(func.count()).select_from(Fails)) == 0
 
     destroy_ctfd(app)
 

@@ -1,6 +1,8 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
+from sqlalchemy import func, select
+
 from CTFd.models import Challenges
 from CTFd.plugins.dynamic_challenges import DynamicChallenge, DynamicValueChallenge
 from CTFd.utils.security.signing import hmac
@@ -36,6 +38,7 @@ def test_can_create_dynamic_challenge():
         r = client.post("/api/v1/challenges", json=challenge_data)
         assert r.get_json().get("data")["id"] == 1
 
+        # Kept in the legacy style on purpose: plugins may still use Model.query
         challenges = DynamicChallenge.query.all()
         assert len(challenges) == 1
 
@@ -170,13 +173,13 @@ def test_can_delete_dynamic_challenge():
         r = client.post("/api/v1/challenges", json=challenge_data)
         assert r.get_json().get("data")["id"] == 1
 
-        challenges = DynamicChallenge.query.all()
+        challenges = app.db.session.scalars(select(DynamicChallenge)).all()
         assert len(challenges) == 1
 
         challenge = challenges[0]
         DynamicValueChallenge.delete(challenge)
 
-        challenges = DynamicChallenge.query.all()
+        challenges = app.db.session.scalars(select(DynamicChallenge)).all()
         assert len(challenges) == 0
     destroy_ctfd(app)
 
@@ -223,7 +226,9 @@ def test_dynamic_challenge_loses_value_properly():
                 resp = r.get_json()["data"]
                 assert resp["status"] == "correct"
 
-                chal = DynamicChallenge.query.filter_by(id=1).first()
+                chal = app.db.session.scalars(
+                    select(DynamicChallenge).filter_by(id=1).limit(1)
+                ).first()
                 if i >= 20:
                     assert chal.value == chal.minimum
                 else:
@@ -256,7 +261,9 @@ def test_dynamic_challenge_doesnt_lose_value_on_update():
             r = client.post("/api/v1/challenges/attempt", json=data)
             assert r.status_code == 200
             assert r.get_json()["data"]["status"] == "correct"
-        chal = Challenges.query.filter_by(id=challenge_id).first()
+        chal = app.db.session.scalars(
+            select(Challenges).filter_by(id=challenge_id).limit(1)
+        ).first()
         prev_chal_value = chal.value
         chal = DynamicValueChallenge.update(chal, req)
         assert prev_chal_value == chal.value
@@ -316,7 +323,9 @@ def test_dynamic_challenge_value_isnt_affected_by_hidden_users():
                 resp = r.get_json()["data"]
                 assert resp["status"] == "correct"
 
-                chal = DynamicChallenge.query.filter_by(id=1).first()
+                chal = app.db.session.scalars(
+                    select(DynamicChallenge).filter_by(id=1).limit(1)
+                ).first()
                 assert chal.value == chal.initial
     destroy_ctfd(app)
 
@@ -338,15 +347,21 @@ def test_dynamic_challenges_reset():
         }
 
         r = client.post("/api/v1/challenges", json=challenge_data)
-        assert Challenges.query.count() == 1
-        assert DynamicChallenge.query.count() == 1
+        assert app.db.session.scalar(select(func.count()).select_from(Challenges)) == 1
+        assert (
+            app.db.session.scalar(select(func.count()).select_from(DynamicChallenge))
+            == 1
+        )
 
         with client.session_transaction() as sess:
             data = {"nonce": sess.get("nonce"), "challenges": "on"}
             r = client.post("/admin/reset", data=data)
             assert r.location.endswith("/admin/statistics")
-        assert Challenges.query.count() == 0
-        assert DynamicChallenge.query.count() == 0
+        assert app.db.session.scalar(select(func.count()).select_from(Challenges)) == 0
+        assert (
+            app.db.session.scalar(select(func.count()).select_from(DynamicChallenge))
+            == 0
+        )
 
     destroy_ctfd(app)
 
@@ -393,7 +408,9 @@ def test_dynamic_challenge_linear_loses_value_properly():
                 resp = r.get_json()["data"]
                 assert resp["status"] == "correct"
 
-                chal = DynamicChallenge.query.filter_by(id=1).first()
+                chal = app.db.session.scalars(
+                    select(DynamicChallenge).filter_by(id=1).limit(1)
+                ).first()
 
                 if i >= 20:
                     assert chal.value == chal.minimum

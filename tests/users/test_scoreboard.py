@@ -2,6 +2,7 @@
 # -*- coding: utf-8 -*-
 
 from freezegun import freeze_time
+from sqlalchemy import select
 
 from CTFd.models import Users
 from tests.helpers import (
@@ -55,7 +56,7 @@ def test_user_score_is_correct():
 
         # create a solve for the challenge for user1. (the id is 2 because of the admin)
         gen_solve(app.db, user_id=2, challenge_id=chal_id)
-        user1 = Users.query.filter_by(id=2).first()
+        user1 = app.db.session.scalars(select(Users).filter_by(id=2).limit(1)).first()
 
         # assert that user1's score is 100
         assert user1.score == 100
@@ -68,7 +69,7 @@ def test_user_score_is_correct():
         gen_solve(app.db, 3, challenge_id=chal_id)
 
         # assert that user2's score is 100 but is in 2nd place
-        user2 = Users.query.filter_by(id=3).first()
+        user2 = app.db.session.scalars(select(Users).filter_by(id=3).limit(1)).first()
         assert user2.score == 100
         assert user2.place == "2nd"
 
@@ -327,7 +328,9 @@ def test_hidden_users_should_not_influence_scores():
             app, name="user3", email="user3@examplectf.com", password="password"
         )
 
-        user = Users.query.filter_by(name="user3").first()
+        user = app.db.session.scalars(
+            select(Users).filter_by(name="user3").limit(1)
+        ).first()
         user.hidden = True
         app.db.session.commit()
 
@@ -350,9 +353,13 @@ def test_hidden_users_should_not_influence_scores():
         for entry in scores:
             assert entry["name"] != "user3"
 
-        user1 = Users.query.filter_by(name="user1").first()
+        user1 = app.db.session.scalars(
+            select(Users).filter_by(name="user1").limit(1)
+        ).first()
         assert user1.place == "1st"
 
-        user2 = Users.query.filter_by(name="user2").first()
+        user2 = app.db.session.scalars(
+            select(Users).filter_by(name="user2").limit(1)
+        ).first()
         assert user2.place == "2nd"
     destroy_ctfd(app)

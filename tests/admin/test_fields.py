@@ -1,6 +1,8 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
+from sqlalchemy import select
+
 from CTFd.models import Users
 from tests.helpers import (
     create_ctfd,
@@ -46,7 +48,7 @@ def test_admin_view_team_fields():
     with app.app_context():
         register_user(app)
         team = gen_team(app.db)
-        user = Users.query.filter_by(id=2).first()
+        user = app.db.session.scalars(select(Users).filter_by(id=2).limit(1)).first()
         user.team_id = team.id
         app.db.session.commit()
 

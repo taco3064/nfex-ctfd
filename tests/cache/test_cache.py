@@ -3,6 +3,7 @@
 
 import pytest
 from redis.exceptions import ConnectionError
+from sqlalchemy import select
 
 from CTFd.cache import clear_all_user_sessions, clear_user_session
 from CTFd.config import TestingConfig
@@ -18,7 +19,7 @@ def test_clear_user_session():
         register_user(app)
 
         # Users by default should have a non-admin type
-        user = Users.query.filter_by(id=2).first()
+        user = app.db.session.scalars(select(Users).filter_by(id=2).limit(1)).first()
         with app.test_request_context("/"):
             login_user(user)
             user = get_current_user()
@@ -27,7 +28,9 @@ def test_clear_user_session():
             assert is_admin() is False
 
             # Set the user's updated type
-            user = Users.query.filter_by(id=2).first()
+            user = app.db.session.scalars(
+                select(Users).filter_by(id=2).limit(1)
+            ).first()
             user.type = "admin"
             app.db.session.commit()
 
@@ -47,7 +50,7 @@ def test_clear_all_user_sessions():
         register_user(app)
 
         # Users by default should have a non-admin type
-        user = Users.query.filter_by(id=2).first()
+        user = app.db.session.scalars(select(Users).filter_by(id=2).limit(1)).first()
         with app.test_request_context("/"):
             login_user(user)
             user = get_current_user()
@@ -56,7 +59,9 @@ def test_clear_all_user_sessions():
             assert is_admin() is False
 
             # Set the user's updated type
-            user = Users.query.filter_by(id=2).first()
+            user = app.db.session.scalars(
+                select(Users).filter_by(id=2).limit(1)
+            ).first()
             user.type = "admin"
             app.db.session.commit()
 

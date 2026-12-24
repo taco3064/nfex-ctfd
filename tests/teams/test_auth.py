@@ -1,6 +1,8 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
+from sqlalchemy import select
+
 from CTFd.models import Teams, Users, db
 from tests.helpers import (
     create_ctfd,
@@ -17,7 +19,7 @@ def test_banned_team():
     with app.app_context():
         register_user(app)
         team = gen_team(app.db, banned=True)
-        user = Users.query.filter_by(id=2).first()
+        user = db.session.scalars(select(Users).filter_by(id=2).limit(1)).first()
         user.team_id = team.id
         db.session.commit()
 
@@ -97,7 +99,9 @@ def test_teams_join_when_already_on_team():
                 }
             r = client.post("/teams/join", data=data)
             assert r.status_code == 403
-            user = Users.query.filter_by(name="user").first()
+            user = db.session.scalars(
+                select(Users).filter_by(name="user").limit(1)
+            ).first()
             assert user.team.name == "team1"
     destroy_ctfd(app)
 
@@ -139,7 +143,12 @@ def test_team_join_ratelimited():
             for _ in range(10):
                 r = client.post("/teams/join", data=data)
                 assert r.status_code == 429
-                assert Users.query.filter_by(id=2).first().team_id is None
+                assert (
+                    db.session.scalars(select(Users).filter_by(id=2).limit(1))
+                    .first()
+                    .team_id
+                    is None
+                )
     destroy_ctfd(app)
 
 
@@ -207,7 +216,9 @@ def test_teams_new_post_when_already_on_team():
                 }
             r = client.post("/teams/join", data=data)
             assert r.status_code == 403
-            user = Users.query.filter_by(name="user").first()
+            user = db.session.scalars(
+                select(Users).filter_by(name="user").limit(1)
+            ).first()
             assert user.team.name == "team1"
     destroy_ctfd(app)
 
@@ -227,7 +238,9 @@ def test_teams_from_admin_hidden():
             r = client.post("/teams/new", data=data)
             assert r.status_code == 302
 
-            team = Teams.query.filter_by(name="team_user").first()
+            team = db.session.scalars(
+                select(Teams).filter_by(name="team_user").limit(1)
+            ).first()
             assert team.hidden == False
 
         with login_as_user(app, "admin") as client:
@@ -240,6 +253,8 @@ def test_teams_from_admin_hidden():
             r = client.post("/teams/new", data=data)
             assert r.status_code == 302
 
-            team = Teams.query.filter_by(name="team_admin").first()
+            team = db.session.scalars(
+                select(Teams).filter_by(name="team_admin").limit(1)
+            ).first()
             assert team.hidden == True
     destroy_ctfd(app)

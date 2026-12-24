@@ -1,6 +1,7 @@
 import re
 
 import pytest
+from sqlalchemy import func, select
 
 from CTFd.models import Teams, Users
 from tests.helpers import (
@@ -99,7 +100,7 @@ def test_long_team_lists_are_paged():
             member_count=1,
             hidden=True,
         )
-        assert Teams.query.count() == 56
+        assert app.db.session.scalar(select(func.count()).select_from(Teams)) == 56
 
         admin = login_as_user(app, name="admin", password="password")
         check_pages(
@@ -109,7 +110,9 @@ def test_long_team_lists_are_paged():
             56,
             ["squad-{:03d}".format(i) for i in range(50, 55)] + ["squad-900"],
         )
-        member = Users.query.filter_by(team_id=1).first()
+        member = app.db.session.scalars(
+            select(Users).filter_by(team_id=1).limit(1)
+        ).first()
         player = login_as_user(app, name=member.name, password="password")
         check_pages(
             player,

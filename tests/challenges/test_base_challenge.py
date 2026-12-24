@@ -3,6 +3,7 @@
 
 import pytest
 from flask import request
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
 from CTFd.exceptions.challenges import ChallengeSolveException
@@ -25,7 +26,7 @@ def test_base_challenge_solve_creates_solve_when_missing():
         challenge = gen_challenge(app.db)
         user = gen_user(app.db, name="solver", email="solver@example.com")
 
-        assert Solves.query.count() == 0
+        assert app.db.session.scalar(select(func.count()).select_from(Solves)) == 0
 
         with app.test_request_context(
             json={"submission": "flag"},
@@ -33,7 +34,7 @@ def test_base_challenge_solve_creates_solve_when_missing():
         ):
             BaseChallenge.solve(user, None, challenge, request)
 
-        assert Solves.query.count() == 1
+        assert app.db.session.scalar(select(func.count()).select_from(Solves)) == 1
     destroy_ctfd(app)
 
 
@@ -46,7 +47,7 @@ def test_base_challenge_solve_raises_on_duplicate_solve():
         user = team.members[0]
 
         gen_solve(app.db, user_id=user.id, team_id=team.id, challenge_id=challenge.id)
-        assert Solves.query.count() == 1
+        assert app.db.session.scalar(select(func.count()).select_from(Solves)) == 1
 
         with app.test_request_context(
             json={"submission": "flag"},
@@ -57,5 +58,5 @@ def test_base_challenge_solve_raises_on_duplicate_solve():
 
             assert isinstance(exc.value.__cause__, IntegrityError)
 
-        assert Solves.query.count() == 1
+        assert app.db.session.scalar(select(func.count()).select_from(Solves)) == 1
     destroy_ctfd(app)

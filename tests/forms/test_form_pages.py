@@ -5,6 +5,8 @@ accept and store. Each test fills in the values parsed from the rendered form.
 
 import datetime
 
+from sqlalchemy import select
+
 from CTFd.models import Admins, Brackets, Tokens, UserFieldEntries, Users
 from CTFd.utils import get_config, set_config
 from CTFd.utils.crypto import verify_password
@@ -67,7 +69,9 @@ def run_setup(changes, expected, radio_mode=None):
         check_config(
             {"ctf_name": "Forms CTF", "ctf_description": "About the forms", **expected}
         )
-        admin = Admins.query.filter_by(name="boss").first()
+        admin = app.db.session.scalars(
+            select(Admins).filter_by(name="boss").limit(1)
+        ).first()
         assert admin.email == "boss@examplectf.com"
         assert admin.type == "admin"
         assert admin.hidden is True
@@ -139,7 +143,7 @@ def test_registration_stores_the_account_and_its_fields():
         text_id = gen_field(app.db, name="Text").id
         box_id = gen_field(app.db, name="Box", field_type="boolean", required=False).id
         gen_bracket(app.db, type="users")
-        bracket_id = Brackets.query.one().id
+        bracket_id = app.db.session.scalars(select(Brackets)).one().id
         set_config("registration_code", "secret")
 
         typed = {
@@ -154,7 +158,12 @@ def test_registration_stores_the_account_and_its_fields():
             values = fill(submitted(form), registration_code="wrong", **typed)
             r = client.post("/register", data=values)
             assert r.status_code == 200
-            assert Users.query.filter_by(name="newcomer").first() is None
+            assert (
+                app.db.session.scalars(
+                    select(Users).filter_by(name="newcomer").limit(1)
+                ).first()
+                is None
+            )
             again = submitted(page_form(r.get_data(as_text=True), "name"))
             assert again["name"] == "newcomer"
             assert again["email"] == "newcomer@examplectf.com"
@@ -165,11 +174,15 @@ def test_registration_stores_the_account_and_its_fields():
             r = client.post("/register", data=values)
             assert r.status_code == 302
 
-        user = Users.query.filter_by(name="newcomer").first()
+        user = app.db.session.scalars(
+            select(Users).filter_by(name="newcomer").limit(1)
+        ).first()
         assert user.email == "newcomer@examplectf.com"
         assert verify_password("hunter22", user.password)
         assert user.bracket_id == bracket_id
-        entries = UserFieldEntries.query.filter_by(user_id=user.id).all()
+        entries = app.db.session.scalars(
+            select(UserFieldEntries).filter_by(user_id=user.id)
+        ).all()
         assert {e.field_id: e.value for e in entries} == {
             text_id: "typed text",
             box_id: True,
@@ -206,7 +219,7 @@ def test_settings_store_the_profile_and_create_tokens():
         app.db.session.commit()
         user_id = user.id
         gen_bracket(app.db, type="users")
-        bracket_id = Brackets.query.one().id
+        bracket_id = app.db.session.scalars(select(Brackets)).one().id
 
         profile = {
             "name": "renamed",
@@ -237,11 +250,15 @@ def test_settings_store_the_profile_and_create_tokens():
             )
             assert r.status_code == 200, r.get_json()
 
-            user = Users.query.filter_by(id=user_id).first()
+            user = app.db.session.scalars(
+                select(Users).filter_by(id=user_id).limit(1)
+            ).first()
             assert {key: getattr(user, key) for key in profile} == profile
             assert verify_password("new password", user.password)
             assert user.bracket_id == bracket_id
-            entries = UserFieldEntries.query.filter_by(user_id=user_id).all()
+            entries = app.db.session.scalars(
+                select(UserFieldEntries).filter_by(user_id=user_id)
+            ).all()
             assert {e.field_id: e.value for e in entries} == {
                 text_id: "typed text",
                 box_id: True,
@@ -258,7 +275,7 @@ def test_settings_store_the_profile_and_create_tokens():
             r = client.post("/api/v1/tokens", json=values)
             assert r.status_code == 200, r.get_json()
 
-        token = Tokens.query.filter_by(user_id=user_id).one()
+        token = app.db.session.scalars(select(Tokens).filter_by(user_id=user_id)).one()
         assert token.expiration == datetime.datetime(2999, 1, 31)
         assert token.description == "for a script"
     destroy_ctfd(app)

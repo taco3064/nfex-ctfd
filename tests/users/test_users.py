@@ -1,6 +1,8 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
+from sqlalchemy import func, select
+
 from CTFd.models import Users
 from CTFd.utils import set_config
 from tests.helpers import (
@@ -25,10 +27,14 @@ def test_accessing_hidden_users():
         register_user(
             app, name="banned_user", email="banned_user@examplectf.com"
         )  # ID 4
-        user = Users.query.filter_by(name="hidden_user").first()
+        user = app.db.session.scalars(
+            select(Users).filter_by(name="hidden_user").limit(1)
+        ).first()
         user.hidden = True
         app.db.session.commit()
-        user = Users.query.filter_by(name="banned_user").first()
+        user = app.db.session.scalars(
+            select(Users).filter_by(name="banned_user").limit(1)
+        ).first()
         user.banned = True
         app.db.session.commit()
 
@@ -54,7 +60,9 @@ def test_hidden_user_visibility():
         register_user(app, name="hidden_user")
 
         with login_as_user(app, name="hidden_user") as client:
-            user = Users.query.filter_by(id=2).first()
+            user = app.db.session.scalars(
+                select(Users).filter_by(id=2).limit(1)
+            ).first()
             user_id = user.id
             user_name = user.name
             user.hidden = True
@@ -132,7 +140,7 @@ def test_num_users_limit():
             r = client.post("/register", data=data)
             resp = r.get_data(as_text=True)
             # This number is 2 to account for the admin and the registered user
-            assert Users.query.count() == 2
+            assert app.db.session.scalar(select(func.count()).select_from(Users)) == 2
             assert "Reached the maximum number of users" in resp
 
             # Can the team be created after the num has been bumped
@@ -147,7 +155,7 @@ def test_num_users_limit():
             r = client.post("/register", data=data)
             resp = r.get_data(as_text=True)
             assert r.status_code == 302
-            assert Users.query.count() == 3
+            assert app.db.session.scalar(select(func.count()).select_from(Users)) == 3
     destroy_ctfd(app)
 
 
@@ -155,7 +163,7 @@ def test_api_users_post_admin_duplicate_admin_name():
     """Creating a user with a name matching the calling admin's returns 400, not 500"""
     app = create_ctfd()
     with app.app_context():
-        admin = Users.query.filter_by(id=1).first()
+        admin = app.db.session.scalars(select(Users).filter_by(id=1).limit(1)).first()
         admin_name = admin.name
         with login_as_user(app, "admin") as client:
             r = client.post(
@@ -170,5 +178,5 @@ def test_api_users_post_admin_duplicate_admin_name():
             resp = r.get_json()
             assert resp["success"] is False
             assert resp["errors"]
-            assert Users.query.count() == 1
+            assert app.db.session.scalar(select(func.count()).select_from(Users)) == 1
     destroy_ctfd(app)

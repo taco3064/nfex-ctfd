@@ -17,6 +17,7 @@ import pytest
 import redis
 from freezegun import freeze_time
 from redis.exceptions import ConnectionError
+from sqlalchemy import select
 
 from CTFd.cache import cache, timed_lru_cache
 from CTFd.config import TestingConfig
@@ -142,7 +143,12 @@ def test_password_reset_limit_blocks_and_lifts(backend):
         with app.app_context():
             set_config("mail_server", "localhost")
             set_config("mail_port", 25)
-            user_id = Users.query.filter_by(name="user").one().id
+            user_id = (
+                app.db.session.scalars(select(Users).filter_by(name="user"))
+                .unique()
+                .one()
+                .id
+            )
 
         with patch("CTFd.utils.email.sendmail") as sendmail:
             post = form_client(app, "/reset_password")

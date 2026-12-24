@@ -1,3 +1,5 @@
+from sqlalchemy import select
+
 from CTFd.models import Users
 from CTFd.utils import set_config
 from tests.helpers import (
@@ -14,7 +16,7 @@ def test_admins_can_see_scores_with_hidden_scores():
     app = create_ctfd()
     with app.app_context():
         register_user(app)
-        user = Users.query.filter_by(id=2).first()
+        user = app.db.session.scalars(select(Users).filter_by(id=2).limit(1)).first()
         simulate_user_activity(app.db, user=user)
 
         admin = login_as_user(app, name="admin", password="password")

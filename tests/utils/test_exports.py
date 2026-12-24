@@ -4,6 +4,8 @@ import json
 import os
 import zipfile
 
+from sqlalchemy import func, select
+
 from CTFd.constants.themes import DEFAULT_THEME
 from CTFd.models import Challenges, Flags, Teams, Users
 from CTFd.utils import get_config, text_type
@@ -96,12 +98,23 @@ def test_import_ctf():
 
             if not app.config.get("SQLALCHEMY_DATABASE_URI").startswith("postgres"):
                 # TODO: Dig deeper into why Postgres fails here
-                assert Users.query.count() == 31
-                assert Teams.query.count() == 5
-                assert Challenges.query.count() == 10
-                assert Flags.query.count() == 10
+                assert (
+                    app.db.session.scalar(select(func.count()).select_from(Users)) == 31
+                )
+                assert (
+                    app.db.session.scalar(select(func.count()).select_from(Teams)) == 5
+                )
+                assert (
+                    app.db.session.scalar(select(func.count()).select_from(Challenges))
+                    == 10
+                )
+                assert (
+                    app.db.session.scalar(select(func.count()).select_from(Flags)) == 10
+                )
 
-                chal = Challenges.query.filter_by(name="chal_name10").first()
+                chal = app.db.session.scalars(
+                    select(Challenges).filter_by(name="chal_name10").limit(1)
+                ).first()
                 assert chal.requirements == {"prerequisites": [1]}
     destroy_ctfd(app)
 

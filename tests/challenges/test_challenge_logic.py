@@ -1,6 +1,8 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
+from sqlalchemy import select
+
 from CTFd.models import Challenges
 from tests.helpers import (
     create_ctfd,
@@ -83,7 +85,9 @@ def test_all_flags_challenge_logic_teams_mode():
         r = admin.post("/api/v1/challenges", json=challenge_data)
         challenge_id = r.get_json()["data"]["id"]
 
-        c = Challenges.query.filter_by(id=challenge_id).first()
+        c = app.db.session.scalars(
+            select(Challenges).filter_by(id=challenge_id).limit(1)
+        ).first()
         assert c.logic == "all"
 
         # Create a team with members using gen_team helper
@@ -162,7 +166,9 @@ def test_group_flags_challenge_logic_teams_mode():
         r = admin.post("/api/v1/challenges", json=challenge_data)
         challenge_id = r.get_json()["data"]["id"]
 
-        c = Challenges.query.filter_by(id=challenge_id).first()
+        c = app.db.session.scalars(
+            select(Challenges).filter_by(id=challenge_id).limit(1)
+        ).first()
         assert c.logic == "team"
 
         # Create a team with members using gen_team helper
@@ -245,7 +251,9 @@ def test_challenge_default_logic_is_any():
         challenge_id = r.get_json()["data"]["id"]
 
         # Verify the challenge logic is set to "any" by default
-        challenge = Challenges.query.filter_by(id=challenge_id).first()
+        challenge = app.db.session.scalars(
+            select(Challenges).filter_by(id=challenge_id).limit(1)
+        ).first()
         assert challenge.logic == "any"
 
         # Test that "any" logic works correctly

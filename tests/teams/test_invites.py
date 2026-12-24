@@ -1,6 +1,7 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 from freezegun import freeze_time
+from sqlalchemy import select
 
 from CTFd.exceptions import TeamTokenExpiredException, TeamTokenInvalidException
 from CTFd.models import Teams, Users
@@ -63,7 +64,12 @@ def test_api_user_facing_invite_tokens():
             r = user.post(url, data=data)
             assert r.status_code == 302
             assert r.location.endswith("/challenges")
-        assert Users.query.filter_by(id=new_user.id).first().team_id == team1.id
+        assert (
+            app.db.session.scalars(select(Users).filter_by(id=new_user.id).limit(1))
+            .first()
+            .team_id
+            == team1.id
+        )
 
         # Test team size limits
         set_config("team_size", 1)

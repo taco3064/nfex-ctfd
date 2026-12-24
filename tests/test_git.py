@@ -3,6 +3,8 @@
 
 from unittest.mock import Mock, patch
 
+from sqlalchemy import func, select
+
 from CTFd.models import UserTokens
 from CTFd.utils import get_config
 from tests.helpers import create_ctfd, destroy_ctfd, login_as_user, register_user
@@ -115,7 +117,7 @@ def test_git_admin_manage():
 
         assert get_config("git_provider") == "github"
         assert get_config("git_repository") == "octocat/challenges"
-        first_token = UserTokens.query.one()
+        first_token = app.db.session.scalars(select(UserTokens)).one()
         assert get_config("git_token_id") == first_token.id
         secret_puts = [
             url
@@ -141,7 +143,7 @@ def test_git_admin_manage():
                 },
             )
             assert r.status_code == 200
-        second_token = UserTokens.query.one()
+        second_token = app.db.session.scalars(select(UserTokens)).one()
         assert second_token.id != first_token.id
 
         # Disconnecting clears the configuration and revokes the token
@@ -150,7 +152,7 @@ def test_git_admin_manage():
         assert get_config("git_provider") is None
         assert get_config("git_repository") is None
         assert get_config("git_token_id") is None
-        assert UserTokens.query.count() == 0
+        assert app.db.session.scalar(select(func.count()).select_from(UserTokens)) == 0
     destroy_ctfd(app)
 
 
@@ -360,7 +362,7 @@ def test_git_github_create_and_provision():
         ]
         assert len(workflow_commits) == 1
         assert workflow_commits[0] > max(secrets_set)
-        token = UserTokens.query.first()
+        token = app.db.session.scalars(select(UserTokens).limit(1)).first()
         assert token is not None
         assert "ctfcli" in token.description
         assert get_config("git_provider") == "github"

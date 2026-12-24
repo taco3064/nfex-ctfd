@@ -1,6 +1,8 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
+from sqlalchemy import func, select
+
 from CTFd.models import UserFieldEntries
 from tests.helpers import (
     create_ctfd,
@@ -199,8 +201,16 @@ def test_boolean_checkbox_field():
             with client.session_transaction() as sess:
                 assert sess["id"]
 
-        assert UserFieldEntries.query.count() == 1
-        assert UserFieldEntries.query.filter_by(id=1).first().value is True
+        assert (
+            app.db.session.scalar(select(func.count()).select_from(UserFieldEntries))
+            == 1
+        )
+        assert (
+            app.db.session.scalars(select(UserFieldEntries).filter_by(id=1).limit(1))
+            .first()
+            .value
+            is True
+        )
 
         with login_as_user(app) as client:
             r = client.get("/settings")
@@ -212,8 +222,20 @@ def test_boolean_checkbox_field():
                 "/api/v1/users/me", json={"fields": [{"field_id": 1, "value": False}]}
             )
             assert r.status_code == 200
-            assert UserFieldEntries.query.count() == 1
-            assert UserFieldEntries.query.filter_by(id=1).first().value is False
+            assert (
+                app.db.session.scalar(
+                    select(func.count()).select_from(UserFieldEntries)
+                )
+                == 1
+            )
+            assert (
+                app.db.session.scalars(
+                    select(UserFieldEntries).filter_by(id=1).limit(1)
+                )
+                .first()
+                .value
+                is False
+            )
     destroy_ctfd(app)
 
 

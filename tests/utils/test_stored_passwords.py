@@ -7,6 +7,7 @@ hashing libraries change.
 import re
 
 import pytest
+from sqlalchemy import select, update
 
 from CTFd.models import Teams, Users
 from CTFd.utils.crypto import hash_password, verify_password
@@ -107,9 +108,11 @@ def store_hash(db, model, object_id, stored):
     Store a hash as it is. Assigning to the password attribute would hash it
     again, while a bulk update skips the model's validator.
     """
-    model.query.filter_by(id=object_id).update({"password": stored})
+    db.session.execute(
+        update(model).filter_by(id=object_id).values({"password": stored})
+    )
     db.session.commit()
-    assert db.session.query(model.password).filter_by(id=object_id).scalar() == stored
+    assert db.session.scalar(select(model.password).filter_by(id=object_id)) == stored
     db.session.close()
 
 
@@ -126,7 +129,7 @@ def is_signed_in(client):
 
 
 def get_team_id(db, user_id):
-    team_id = db.session.query(Users.team_id).filter_by(id=user_id).scalar()
+    team_id = db.session.scalar(select(Users.team_id).filter_by(id=user_id))
     db.session.close()
     return team_id
 

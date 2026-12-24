@@ -2,6 +2,7 @@
 # -*- coding: utf-8 -*-
 
 from freezegun import freeze_time
+from sqlalchemy import func, select
 
 from CTFd.models import Unlocks, Users, db
 from CTFd.utils import set_config, text_type
@@ -60,7 +61,9 @@ def test_user_can_unlock_hint():
 
             client = login_as_user(app, name="user1", password="password")
 
-            user = Users.query.filter_by(name="user1").first()
+            user = db.session.scalars(
+                select(Users).filter_by(name="user1").limit(1)
+            ).first()
             assert user.score == 15
 
             r = client.get("/api/v1/hints/{}".format(hint_id))
@@ -77,7 +80,9 @@ def test_user_can_unlock_hint():
             resp = r.get_json()
             assert resp["data"].get("content") == "This is a hint"
 
-            user = Users.query.filter_by(name="user1").first()
+            user = db.session.scalars(
+                select(Users).filter_by(name="user1").limit(1)
+            ).first()
             assert user.score == 5
     destroy_ctfd(app)
 
@@ -127,7 +132,7 @@ def test_unlocking_hints_with_cost_during_ctf_with_points():
         r = client.get("/api/v1/hints/1")
         assert r.get_json()["data"].get("content") == "This is a hint"
 
-        user = Users.query.filter_by(id=2).first()
+        user = db.session.scalars(select(Users).filter_by(id=2).limit(1)).first()
         assert user.score == 90
     destroy_ctfd(app)
 
@@ -155,7 +160,7 @@ def test_unlocking_hints_with_cost_during_ctf_without_points():
         r = client.get("/api/v1/hints/1")
         assert r.get_json()["data"].get("content") is None
 
-        user = Users.query.filter_by(id=2).first()
+        user = db.session.scalars(select(Users).filter_by(id=2).limit(1)).first()
         assert user.score == 0
     destroy_ctfd(app)
 
@@ -192,10 +197,10 @@ def test_unlocking_hints_with_cost_before_ctf():
             assert r.get_json().get("data") is None
             assert r.status_code == 403
 
-            user = Users.query.filter_by(id=2).first()
+            user = db.session.scalars(select(Users).filter_by(id=2).limit(1)).first()
 
             assert user.score == 100
-            assert Unlocks.query.count() == 0
+            assert db.session.scalar(select(func.count()).select_from(Unlocks)) == 0
     destroy_ctfd(app)
 
 
@@ -230,9 +235,9 @@ def test_unlocking_hints_with_cost_during_ended_ctf():
             r = client.get("/api/v1/hints/1")
             assert r.status_code == 403
 
-            user = Users.query.filter_by(id=2).first()
+            user = db.session.scalars(select(Users).filter_by(id=2).limit(1)).first()
             assert user.score == 100
-            assert Unlocks.query.count() == 0
+            assert db.session.scalar(select(func.count()).select_from(Unlocks)) == 0
     destroy_ctfd(app)
 
 
@@ -262,7 +267,7 @@ def test_unlocking_hints_with_cost_during_frozen_ctf():
             resp = r.get_json()["data"]
             assert resp.get("content") == "This is a hint"
 
-            user = Users.query.filter_by(id=2).first()
+            user = db.session.scalars(select(Users).filter_by(id=2).limit(1)).first()
             assert user.score == 100
     destroy_ctfd(app)
 

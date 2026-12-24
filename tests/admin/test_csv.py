@@ -1,6 +1,8 @@
 import csv
 import io
 
+from sqlalchemy import func, select
+
 from CTFd.models import Challenges, Flags, Hints, Teams, Users
 from CTFd.utils import set_config
 from CTFd.utils.crypto import verify_password
@@ -54,12 +56,12 @@ challenge1,category1,description1,100,"flag1,flag2,flag3","tag1,tag2,tag3","hint
             }
 
         client.post("/admin/import/csv", data=data, content_type="multipart/form-data")
-        assert Users.query.count() == 3
-        user = Users.query.filter_by(id=2).first()
+        assert app.db.session.scalar(select(func.count()).select_from(Users)) == 3
+        user = app.db.session.scalars(select(Users).filter_by(id=2).limit(1)).first()
         assert user.name == "user1"
         assert user.email == "user1@examplectf.com"
         assert verify_password("password", user.password)
-        user = Users.query.filter_by(id=3).first()
+        user = app.db.session.scalars(select(Users).filter_by(id=3).limit(1)).first()
         assert user.name == "user2"
         assert user.email == "user2@examplectf.com"
         assert verify_password("password", user.password)
@@ -71,12 +73,12 @@ challenge1,category1,description1,100,"flag1,flag2,flag3","tag1,tag2,tag3","hint
                 "nonce": sess.get("nonce"),
             }
         client.post("/admin/import/csv", data=data, content_type="multipart/form-data")
-        assert Teams.query.count() == 2
-        team = Teams.query.filter_by(id=1).first()
+        assert app.db.session.scalar(select(func.count()).select_from(Teams)) == 2
+        team = app.db.session.scalars(select(Teams).filter_by(id=1).limit(1)).first()
         assert team.name == "team1"
         assert team.email == "team1@examplectf.com"
         assert verify_password("password", team.password)
-        team = Teams.query.filter_by(id=2).first()
+        team = app.db.session.scalars(select(Teams).filter_by(id=2).limit(1)).first()
         assert team.name == "team2"
         assert team.email == "team2@examplectf.com"
         assert verify_password("password", team.password)
@@ -89,8 +91,10 @@ challenge1,category1,description1,100,"flag1,flag2,flag3","tag1,tag2,tag3","hint
             }
 
         client.post("/admin/import/csv", data=data, content_type="multipart/form-data")
-        assert Challenges.query.count() == 1
-        challenge = Challenges.query.filter_by(id=1).first()
+        assert app.db.session.scalar(select(func.count()).select_from(Challenges)) == 1
+        challenge = app.db.session.scalars(
+            select(Challenges).filter_by(id=1).limit(1)
+        ).first()
         assert challenge.name == "challenge1"
         assert challenge.category == "category1"
         assert challenge.description == "description1"
@@ -119,8 +123,10 @@ challenge1,category1,description1,100,"[{""type"": ""static"", ""content"": ""fl
             }
 
         client.post("/admin/import/csv", data=data, content_type="multipart/form-data")
-        assert Challenges.query.count() == 1
-        challenge = Challenges.query.filter_by(id=1).first()
+        assert app.db.session.scalar(select(func.count()).select_from(Challenges)) == 1
+        challenge = app.db.session.scalars(
+            select(Challenges).filter_by(id=1).limit(1)
+        ).first()
         assert challenge.name == "challenge1"
         assert challenge.category == "category1"
         assert challenge.description == "description1"
@@ -130,21 +136,21 @@ challenge1,category1,description1,100,"[{""type"": ""static"", ""content"": ""fl
         assert len(challenge.hints) == 3
 
         for i in range(1, 4):
-            h = Hints.query.filter_by(id=i).first()
+            h = app.db.session.scalars(select(Hints).filter_by(id=i).limit(1)).first()
             assert h.cost == i * 10
             assert h.content == f"hint{i}"
 
-        f = Flags.query.filter_by(id=1).first()
+        f = app.db.session.scalars(select(Flags).filter_by(id=1).limit(1)).first()
         assert f.type == "static"
         assert f.content == "flag1"
         assert f.data == "case_insensitive"
 
-        f = Flags.query.filter_by(id=2).first()
+        f = app.db.session.scalars(select(Flags).filter_by(id=2).limit(1)).first()
         assert f.type == "regex"
         assert f.content == "(.*)"
         assert f.data == "case_insensitive"
 
-        f = Flags.query.filter_by(id=3).first()
+        f = app.db.session.scalars(select(Flags).filter_by(id=3).limit(1)).first()
         assert f.type == "static"
         assert f.content == "flag3"
         assert f.data is None

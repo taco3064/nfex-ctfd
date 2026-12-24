@@ -1,6 +1,8 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
+from sqlalchemy import func, select
+
 from CTFd.models import Challenges
 from CTFd.plugins.challenges import CTFdStandardChallenge
 from CTFd.utils.security.signing import hmac
@@ -38,7 +40,7 @@ def test_can_create_standard_dynamic_challenge():
         r = client.post("/api/v1/challenges", json=challenge_data)
         assert r.get_json().get("data")["id"] == 1
 
-        challenges = Challenges.query.all()
+        challenges = app.db.session.scalars(select(Challenges)).all()
         assert len(challenges) == 1
 
         challenge = challenges[0]
@@ -179,13 +181,13 @@ def test_can_delete_standard_dynamic_challenge():
         r = client.post("/api/v1/challenges", json=challenge_data)
         assert r.get_json().get("data")["id"] == 1
 
-        challenges = Challenges.query.all()
+        challenges = app.db.session.scalars(select(Challenges)).all()
         assert len(challenges) == 1
 
         challenge = challenges[0]
         CTFdStandardChallenge.delete(challenge)
 
-        challenges = Challenges.query.all()
+        challenges = app.db.session.scalars(select(Challenges)).all()
         assert len(challenges) == 0
     destroy_ctfd(app)
 
@@ -234,7 +236,9 @@ def test_standard_dynamic_challenge_loses_value_properly():
                 resp = r.get_json()["data"]
                 assert resp["status"] == "correct"
 
-                chal = Challenges.query.filter_by(id=1).first()
+                chal = app.db.session.scalars(
+                    select(Challenges).filter_by(id=1).limit(1)
+                ).first()
                 if i >= 20:
                     assert chal.value == chal.minimum
                 else:
@@ -269,7 +273,9 @@ def test_standard_dynamic_challenge_doesnt_lose_value_on_update():
             r = client.post("/api/v1/challenges/attempt", json=data)
             assert r.status_code == 200
             assert r.get_json()["data"]["status"] == "correct"
-        chal = Challenges.query.filter_by(id=challenge_id).first()
+        chal = app.db.session.scalars(
+            select(Challenges).filter_by(id=challenge_id).limit(1)
+        ).first()
         prev_chal_value = chal.value
         chal = CTFdStandardChallenge.update(chal, req)
         assert prev_chal_value == chal.value
@@ -331,7 +337,9 @@ def test_standard_dynamic_challenge_value_isnt_affected_by_hidden_users():
                 resp = r.get_json()["data"]
                 assert resp["status"] == "correct"
 
-                chal = Challenges.query.filter_by(id=1).first()
+                chal = app.db.session.scalars(
+                    select(Challenges).filter_by(id=1).limit(1)
+                ).first()
                 assert chal.value == chal.initial
     destroy_ctfd(app)
 
@@ -355,13 +363,13 @@ def test_standard_dynamic_challenges_reset():
         }
 
         r = client.post("/api/v1/challenges", json=challenge_data)
-        assert Challenges.query.count() == 1
+        assert app.db.session.scalar(select(func.count()).select_from(Challenges)) == 1
 
         with client.session_transaction() as sess:
             data = {"nonce": sess.get("nonce"), "challenges": "on"}
             r = client.post("/admin/reset", data=data)
             assert r.location.endswith("/admin/statistics")
-        assert Challenges.query.count() == 0
+        assert app.db.session.scalar(select(func.count()).select_from(Challenges)) == 0
 
     destroy_ctfd(app)
 
@@ -409,7 +417,9 @@ def test_standard_dynamic_challenge_linear_loses_value_properly():
                 resp = r.get_json()["data"]
                 assert resp["status"] == "correct"
 
-                chal = Challenges.query.filter_by(id=1).first()
+                chal = app.db.session.scalars(
+                    select(Challenges).filter_by(id=1).limit(1)
+                ).first()
 
                 if i >= 20:
                     assert chal.value == chal.minimum
@@ -438,7 +448,9 @@ def test_standard_challenges_default_to_static_function():
         r = client.post("/api/v1/challenges", json=challenge_data)
         assert r.get_json().get("data")["id"] == 1
 
-        challenge = Challenges.query.filter_by(id=1).first()
+        challenge = app.db.session.scalars(
+            select(Challenges).filter_by(id=1).limit(1)
+        ).first()
 
         # Assert that function defaults to "static"
         assert challenge.function == "static"
@@ -485,7 +497,9 @@ def test_standard_challenges_default_to_static_function():
             assert resp["status"] == "correct"
 
             # Challenge value should remain unchanged for static challenges
-            challenge2_after = Challenges.query.filter_by(id=challenge2.id).first()
+            challenge2_after = app.db.session.scalars(
+                select(Challenges).filter_by(id=challenge2.id).limit(1)
+            ).first()
             assert challenge2_after.value == 200
             assert challenge2_after.function == "static"
 
@@ -536,7 +550,9 @@ def test_standard_dynamic_challenge_update_overrides_manual_value():
                 assert r.get_json()["data"]["status"] == "correct"
 
         # Check that value has decreased due to linear decay
-        challenge_after_solves = Challenges.query.filter_by(id=challenge_id).first()
+        challenge_after_solves = app.db.session.scalars(
+            select(Challenges).filter_by(id=challenge_id).limit(1)
+        ).first()
         # Linear formula: initial - (decay * solve_count), with solve_count adjusted by -1
         # So with 3 solves: 100 - (10 * 2) = 80
         expected_value_after_solves = 80
@@ -583,7 +599,9 @@ def test_standard_dynamic_challenge_update_overrides_manual_value():
             assert r.get_json()["data"]["status"] == "correct"
 
         # After 4 total solves: 100 - (10 * 3) = 70
-        final_challenge = Challenges.query.filter_by(id=challenge_id).first()
+        final_challenge = app.db.session.scalars(
+            select(Challenges).filter_by(id=challenge_id).limit(1)
+        ).first()
         expected_final_value = 70
         assert final_challenge.value == expected_final_value
 
@@ -751,7 +769,7 @@ def test_dynamic_challenge_update_requires_all_parameters():
         challenge_id = r.get_json().get("data")["id"]
 
         # Verify it's initially static
-        challenge = Challenges.query.get(1)
+        challenge = app.db.session.get(Challenges, 1)
         assert challenge.function == "static"
         assert challenge.value == 100
         assert challenge.initial is None
@@ -771,7 +789,7 @@ def test_dynamic_challenge_update_requires_all_parameters():
         assert "Missing 'initial'" in r.get_json()["errors"][""][0]
         assert r.status_code == 500  # Should fail validation
 
-        challenge = Challenges.query.get(challenge_id)
+        challenge = app.db.session.get(Challenges, challenge_id)
         assert challenge.function == "static"
         assert challenge.initial is None
         assert challenge.decay is None
@@ -790,7 +808,7 @@ def test_dynamic_challenge_update_requires_all_parameters():
         assert "Missing 'decay'" in r.get_json()["errors"][""][0]
         assert r.status_code == 500  # Should fail validation
 
-        challenge = Challenges.query.get(challenge_id)
+        challenge = app.db.session.get(Challenges, challenge_id)
         assert challenge.function == "static"
         assert challenge.initial is None
         assert challenge.decay is None
@@ -809,7 +827,7 @@ def test_dynamic_challenge_update_requires_all_parameters():
         assert "Missing 'minimum'" in r.get_json()["errors"][""][0]
         assert r.status_code == 500  # Should fail validation
 
-        challenge = Challenges.query.get(challenge_id)
+        challenge = app.db.session.get(Challenges, challenge_id)
         assert challenge.function == "static"
         assert challenge.initial is None
         assert challenge.decay is None
@@ -827,7 +845,7 @@ def test_dynamic_challenge_update_requires_all_parameters():
         assert r.status_code == 200
 
         # Verify the challenge was updated correctly
-        challenge = Challenges.query.get(challenge_id)
+        challenge = app.db.session.get(Challenges, challenge_id)
         assert challenge.function == "linear"
         assert challenge.initial == 200
         assert challenge.decay == 15

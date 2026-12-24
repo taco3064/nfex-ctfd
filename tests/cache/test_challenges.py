@@ -1,6 +1,8 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
+from sqlalchemy import select
+
 from CTFd.models import Users
 from tests.helpers import (
     create_ctfd,
@@ -50,7 +52,7 @@ def test_deleting_challenge_clears_cache_solves():
     app = create_ctfd()
     with app.app_context():
         register_user(app)
-        user = Users.query.filter_by(id=2).first()
+        user = app.db.session.scalars(select(Users).filter_by(id=2).limit(1)).first()
         simulate_user_activity(app.db, user)
         admin = login_as_user(app, name="admin", password="password")
         with login_as_user(app) as client:
@@ -89,7 +91,7 @@ def test_deleting_solve_clears_cache():
     app = create_ctfd()
     with app.app_context():
         register_user(app)
-        user = Users.query.filter_by(id=2).first()
+        user = app.db.session.scalars(select(Users).filter_by(id=2).limit(1)).first()
         simulate_user_activity(app.db, user)
         admin = login_as_user(app, name="admin", password="password")
         with login_as_user(app) as client:
