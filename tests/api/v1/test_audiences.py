@@ -1,3 +1,5 @@
+from sqlalchemy import func, select
+
 from CTFd.models import AudienceMembers, Audiences
 from tests.helpers import (
     create_ctfd,
@@ -40,17 +42,28 @@ def test_audiences_crud():
             r = client.post("/api/v1/audiences", json={"name": "seceng"})
             assert r.status_code == 200
             audience_id = r.get_json()["data"]["id"]
-            assert Audiences.query.count() == 1
+            assert (
+                app.db.session.scalar(select(func.count()).select_from(Audiences)) == 1
+            )
 
             r = client.patch(
                 "/api/v1/audiences/{}".format(audience_id), json={"name": "renamed"}
             )
             assert r.status_code == 200
-            assert Audiences.query.filter_by(id=audience_id).first().name == "renamed"
+            assert (
+                app.db.session.scalars(
+                    select(Audiences).filter_by(id=audience_id).limit(1)
+                )
+                .first()
+                .name
+                == "renamed"
+            )
 
             r = client.delete("/api/v1/audiences/{}".format(audience_id), json="")
             assert r.status_code == 200
-            assert Audiences.query.count() == 0
+            assert (
+                app.db.session.scalar(select(func.count()).select_from(Audiences)) == 0
+            )
     destroy_ctfd(app)
 
 
@@ -66,7 +79,10 @@ def test_audience_member_add_remove():
             )
             assert r.status_code == 200
             member_id = r.get_json()["data"]["id"]
-            assert AudienceMembers.query.count() == 1
+            assert (
+                app.db.session.scalar(select(func.count()).select_from(AudienceMembers))
+                == 1
+            )
 
             r = client.post("/api/v1/audiences/{}/members".format(audience_id), json={})
             assert r.status_code == 400
@@ -76,5 +92,8 @@ def test_audience_member_add_remove():
                 json="",
             )
             assert r.status_code == 200
-            assert AudienceMembers.query.count() == 0
+            assert (
+                app.db.session.scalar(select(func.count()).select_from(AudienceMembers))
+                == 0
+            )
     destroy_ctfd(app)

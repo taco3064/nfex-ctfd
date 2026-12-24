@@ -1,3 +1,5 @@
+from sqlalchemy import func, select
+
 from CTFd.models import ModuleAudienceAccess, ModuleChallenges, Modules
 from tests.helpers import (
     create_ctfd,
@@ -37,17 +39,22 @@ def test_modules_crud():
             r = client.post("/api/v1/modules", json={"name": "owasp"})
             assert r.status_code == 200
             module_id = r.get_json()["data"]["id"]
-            assert Modules.query.count() == 1
+            assert app.db.session.scalar(select(func.count()).select_from(Modules)) == 1
 
             r = client.patch(
                 "/api/v1/modules/{}".format(module_id), json={"name": "renamed"}
             )
             assert r.status_code == 200
-            assert Modules.query.filter_by(id=module_id).first().name == "renamed"
+            assert (
+                app.db.session.scalars(select(Modules).filter_by(id=module_id).limit(1))
+                .first()
+                .name
+                == "renamed"
+            )
 
             r = client.delete("/api/v1/modules/{}".format(module_id), json="")
             assert r.status_code == 200
-            assert Modules.query.count() == 0
+            assert app.db.session.scalar(select(func.count()).select_from(Modules)) == 0
     destroy_ctfd(app)
 
 
@@ -63,14 +70,24 @@ def test_module_audience_link():
                 json={"audience_id": audience_id},
             )
             assert r.status_code == 200
-            assert ModuleAudienceAccess.query.count() == 1
+            assert (
+                app.db.session.scalar(
+                    select(func.count()).select_from(ModuleAudienceAccess)
+                )
+                == 1
+            )
 
             r = client.delete(
                 "/api/v1/modules/{}/audiences/{}".format(module_id, audience_id),
                 json="",
             )
             assert r.status_code == 200
-            assert ModuleAudienceAccess.query.count() == 0
+            assert (
+                app.db.session.scalar(
+                    select(func.count()).select_from(ModuleAudienceAccess)
+                )
+                == 0
+            )
     destroy_ctfd(app)
 
 
@@ -171,7 +188,14 @@ def test_module_challenge_link_and_unlink():
                 )
                 assert r.status_code == 200
             assert _module_ids_of(client, chal_id) == [a, b]
-            assert ModuleChallenges.query.filter_by(module_id=b).count() == 1
+            assert (
+                app.db.session.scalar(
+                    select(func.count())
+                    .select_from(ModuleChallenges)
+                    .filter_by(module_id=b)
+                )
+                == 1
+            )
 
             assert client.delete(unlink_url, json="").status_code == 200
             assert _module_ids_of(client, chal_id) == [b]

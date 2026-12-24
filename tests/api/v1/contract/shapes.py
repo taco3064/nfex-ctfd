@@ -10,6 +10,8 @@ import datetime
 import json
 import re
 
+from sqlalchemy import select
+
 from CTFd.cache import (
     clear_challenges,
     clear_config,
@@ -120,7 +122,7 @@ def _fill(app, user_mode):
     ids = {}
 
     gen_bracket(app.db, type=user_mode)
-    bracket_id = Brackets.query.one().id
+    bracket_id = db.session.scalars(select(Brackets)).one().id
     ids["bracket"] = bracket_id
     profile = {
         "website": "https://example.com",
@@ -130,7 +132,7 @@ def _fill(app, user_mode):
     field = gen_field(app.db, required=False)
     ids["field"] = field.id
 
-    admin = Users.query.filter_by(name="admin").first()
+    admin = db.session.scalars(select(Users).filter_by(name="admin").limit(1)).first()
     player = gen_user(
         app.db,
         name="player",

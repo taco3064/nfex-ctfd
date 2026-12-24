@@ -1,3 +1,5 @@
+from sqlalchemy import func, select
+
 from CTFd.models import Brackets, Teams, Users
 from tests.helpers import (
     create_ctfd,
@@ -49,12 +51,16 @@ def test_brackets_post_api():
         with login_as_user(app) as client:
             r = client.post("/api/v1/brackets", json=data)
             assert r.status_code == 403
-            assert Brackets.query.count() == 0
+            assert (
+                app.db.session.scalar(select(func.count()).select_from(Brackets)) == 0
+            )
 
         with login_as_user(app, name="admin") as client:
             r = client.post("/api/v1/brackets", json=data)
             assert r.status_code == 200
-            assert Brackets.query.count() == 1
+            assert (
+                app.db.session.scalar(select(func.count()).select_from(Brackets)) == 1
+            )
     destroy_ctfd(app)
 
 
@@ -63,18 +69,28 @@ def test_brackets_patch_api():
     app = create_ctfd()
     with app.app_context():
         gen_bracket(app.db, name="players1")
-        assert Brackets.query.count() == 1
+        assert app.db.session.scalar(select(func.count()).select_from(Brackets)) == 1
 
         register_user(app, bracket_id=1)
         with login_as_user(app) as client:
             r = client.patch("/api/v1/brackets/1", json={"name": "newplayers"})
             assert r.status_code == 403
-            assert Brackets.query.filter_by(id=1).first().name == "players1"
+            assert (
+                app.db.session.scalars(select(Brackets).filter_by(id=1).limit(1))
+                .first()
+                .name
+                == "players1"
+            )
 
         with login_as_user(app, name="admin") as client:
             r = client.patch("/api/v1/brackets/1", json={"name": "newplayers"})
             assert r.status_code == 200
-            assert Brackets.query.filter_by(id=1).first().name == "newplayers"
+            assert (
+                app.db.session.scalars(select(Brackets).filter_by(id=1).limit(1))
+                .first()
+                .name
+                == "newplayers"
+            )
     destroy_ctfd(app)
 
 
@@ -83,19 +99,23 @@ def test_brackets_delete_api():
     app = create_ctfd()
     with app.app_context():
         gen_bracket(app.db, name="players1")
-        assert Brackets.query.count() == 1
+        assert app.db.session.scalar(select(func.count()).select_from(Brackets)) == 1
 
         register_user(app, bracket_id=1)
         with login_as_user(app) as client:
             r = client.delete("/api/v1/brackets/1", json="")
             assert r.status_code == 403
-            assert Brackets.query.count() == 1
+            assert (
+                app.db.session.scalar(select(func.count()).select_from(Brackets)) == 1
+            )
 
         with login_as_user(app, name="admin") as client:
             r = client.delete("/api/v1/brackets/1", json="")
             print(r.get_json())
             assert r.status_code == 200
-            assert Brackets.query.count() == 0
+            assert (
+                app.db.session.scalar(select(func.count()).select_from(Brackets)) == 0
+            )
     destroy_ctfd(app)
 
 
@@ -117,10 +137,20 @@ def test_user_bracket_changing():
                 }
             client.post("/register", data=data)
         with login_as_user(app, name="admin") as client:
-            assert Users.query.filter_by(id=2).first().bracket_id == 1
+            assert (
+                app.db.session.scalars(select(Users).filter_by(id=2).limit(1))
+                .first()
+                .bracket_id
+                == 1
+            )
             r = client.patch("/api/v1/users/2", json={"bracket_id": 2})
             assert r.status_code == 200
-            assert Users.query.filter_by(id=2).first().bracket_id == 2
+            assert (
+                app.db.session.scalars(select(Users).filter_by(id=2).limit(1))
+                .first()
+                .bracket_id
+                == 2
+            )
     destroy_ctfd(app)
 
 
@@ -156,7 +186,11 @@ def test_team_bracket_name_in_api():
         gen_bracket(app.db, name="teams1", type="teams")
         gen_team(app.db, name="team1", email="team1@examplectf.com", bracket_id=1)
         gen_team(app.db, name="team2", email="team2@examplectf.com")
-        member = Teams.query.filter_by(id=1).first().members[0]
+        member = (
+            app.db.session.scalars(select(Teams).filter_by(id=1).limit(1))
+            .first()
+            .members[0]
+        )
 
         with login_as_user(app, name=member.name) as client:
             r = client.get("/api/v1/teams/me")
@@ -192,15 +226,27 @@ def test_bracket_name_is_read_only():
             assert r.status_code == 200
             assert r.get_json()["data"]["bracket_name"] == "players1"
 
-        assert Brackets.query.filter_by(id=1).first().name == "players1"
-        assert Users.query.filter_by(id=2).first().bracket_id == 1
+        assert (
+            app.db.session.scalars(select(Brackets).filter_by(id=1).limit(1))
+            .first()
+            .name
+            == "players1"
+        )
+        assert (
+            app.db.session.scalars(select(Users).filter_by(id=2).limit(1))
+            .first()
+            .bracket_id
+            == 1
+        )
     destroy_ctfd(app)
 
     app = create_ctfd(user_mode="teams")
     with app.app_context():
         gen_bracket(app.db, name="teams1", type="teams")
         team = gen_team(app.db, bracket_id=1)
-        captain = Users.query.filter_by(id=team.captain_id).first()
+        captain = app.db.session.scalars(
+            select(Users).filter_by(id=team.captain_id).limit(1)
+        ).first()
 
         with login_as_user(app, name=captain.name) as client:
             r = client.patch("/api/v1/teams/me", json={"bracket_name": "evil"})
@@ -212,6 +258,16 @@ def test_bracket_name_is_read_only():
             assert r.status_code == 200
             assert r.get_json()["data"]["bracket_name"] == "teams1"
 
-        assert Brackets.query.filter_by(id=1).first().name == "teams1"
-        assert Teams.query.filter_by(id=1).first().bracket_id == 1
+        assert (
+            app.db.session.scalars(select(Brackets).filter_by(id=1).limit(1))
+            .first()
+            .name
+            == "teams1"
+        )
+        assert (
+            app.db.session.scalars(select(Teams).filter_by(id=1).limit(1))
+            .first()
+            .bracket_id
+            == 1
+        )
     destroy_ctfd(app)

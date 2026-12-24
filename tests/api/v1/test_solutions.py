@@ -1,6 +1,8 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
+from sqlalchemy import func, select
+
 from CTFd.models import Challenges, SolutionFiles, Solutions, SolutionUnlocks, Unlocks
 from CTFd.utils import set_config
 from tests.helpers import (
@@ -105,7 +107,9 @@ def test_api_solutions_post_admin():
             assert data["data"]["state"] == "hidden"
 
             # Verify solution was created in database
-            solution = Solutions.query.filter_by(challenge_id=1).first()
+            solution = app.db.session.scalars(
+                select(Solutions).filter_by(challenge_id=1).limit(1)
+            ).first()
             assert solution is not None
             assert solution.content == "test solution"
     destroy_ctfd(app)
@@ -229,7 +233,7 @@ def test_api_solution_unlock_stores_ip():
             )
             assert r.status_code == 200
 
-            unlock = Unlocks.query.first()
+            unlock = app.db.session.scalars(select(Unlocks).limit(1)).first()
             assert unlock.ip == "203.0.113.11"
             assert r.get_json()["data"]["ip"] == "203.0.113.11"
     destroy_ctfd(app)
@@ -306,7 +310,7 @@ def test_api_solutions_patch_admin():
             assert data["data"]["content"] == "updated solution"
 
             # Verify solution was updated in database
-            updated_solution = Solutions.query.get(solution_id)
+            updated_solution = app.db.session.get(Solutions, solution_id)
             assert updated_solution.content == "updated solution"
     destroy_ctfd(app)
 
@@ -353,7 +357,7 @@ def test_api_solutions_delete_admin():
             assert data["success"] is True
 
             # Verify solution was deleted from database
-            deleted_solution = Solutions.query.get(solution_id)
+            deleted_solution = app.db.session.get(Solutions, solution_id)
             assert deleted_solution is None
     destroy_ctfd(app)
 
@@ -380,9 +384,16 @@ def test_api_solutions_delete_admin_with_files_and_unlocks():
             assert r.status_code == 200
             assert r.get_json()["success"] is True
 
-        assert Solutions.query.get(solution_id) is None
-        assert SolutionFiles.query.get(solution_file_id) is None
-        assert SolutionUnlocks.query.filter_by(target=solution_id).count() == 0
+        assert app.db.session.get(Solutions, solution_id) is None
+        assert app.db.session.get(SolutionFiles, solution_file_id) is None
+        assert (
+            app.db.session.scalar(
+                select(func.count())
+                .select_from(SolutionUnlocks)
+                .filter_by(target=solution_id)
+            )
+            == 0
+        )
     destroy_ctfd(app)
 
 
@@ -406,9 +417,9 @@ def test_api_challenge_delete_removes_solution_and_files():
             assert r.status_code == 200
             assert r.get_json()["success"] is True
 
-        assert Challenges.query.get(1) is None
-        assert Solutions.query.get(solution_id) is None
-        assert SolutionFiles.query.get(solution_file_id) is None
+        assert app.db.session.get(Challenges, 1) is None
+        assert app.db.session.get(Solutions, solution_id) is None
+        assert app.db.session.get(SolutionFiles, solution_file_id) is None
     destroy_ctfd(app)
 
 
@@ -502,7 +513,9 @@ def test_api_challenge_includes_solution_id_when_visible():
             assert data["data"]["solution_id"] is None
 
         # Test 3: Challenge with visible solution should include solution_id
-        solution = Solutions.query.filter_by(id=1).first()
+        solution = app.db.session.scalars(
+            select(Solutions).filter_by(id=1).limit(1)
+        ).first()
         solution.state = "visible"
         app.db.session.commit()
 
@@ -570,8 +583,10 @@ def test_api_user_cannot_view_solution_until_unlocked():
             assert unlock_data["data"]["type"] == "solutions"
             assert unlock_data["data"]["user_id"] == user_id
 
-        unlock = SolutionUnlocks.query.filter_by(
-            user_id=user_id, target=solution_id
+        unlock = app.db.session.scalars(
+            select(SolutionUnlocks)
+            .filter_by(user_id=user_id, target=solution_id)
+            .limit(1)
         ).first()
         assert unlock is not None
         assert unlock.user_id == user_id
@@ -726,7 +741,9 @@ def test_api_solutions_cannot_be_viewed_if_challenge_is_hidden():
             assert r.status_code == 404
 
         # Make the challenge visible, now user should be able to see the unlocked solution
-        challenge = Challenges.query.filter_by(id=1).first()
+        challenge = app.db.session.scalars(
+            select(Challenges).filter_by(id=1).limit(1)
+        ).first()
         challenge.state = "visible"
         app.db.session.commit()
 
@@ -789,7 +806,9 @@ def test_api_user_cannot_access_hidden_state_solution():
             assert data["data"]["state"] == "hidden"
 
         # Now test with state="visible"
-        solution = Solutions.query.filter_by(id=1).first()
+        solution = app.db.session.scalars(
+            select(Solutions).filter_by(id=1).limit(1)
+        ).first()
         solution.state = "visible"
         app.db.session.commit()
 
@@ -838,7 +857,9 @@ def test_api_challenge_detail_includes_solution_state():
             assert data["data"]["solution_id"] is None
 
         # Test 3: Challenge with visible solution should have solution_state = "visible"
-        solution = Solutions.query.filter_by(id=solution_id).first()
+        solution = app.db.session.scalars(
+            select(Solutions).filter_by(id=solution_id).limit(1)
+        ).first()
         solution.state = "visible"
         app.db.session.commit()
 
@@ -852,7 +873,9 @@ def test_api_challenge_detail_includes_solution_state():
             assert data["data"]["solution_id"] == solution_id
 
         # Test 4: Challenge with solved solution should have solution_state = "solved"
-        solution = Solutions.query.filter_by(id=solution_id).first()
+        solution = app.db.session.scalars(
+            select(Solutions).filter_by(id=solution_id).limit(1)
+        ).first()
         solution.state = "solved"
         app.db.session.commit()
 
@@ -1002,8 +1025,10 @@ def test_api_complete_solution_unlock_flow():
             assert unlock_data["data"]["user_id"] == user_id
 
             # Step 9: Verify the unlock was recorded in the database
-            unlock = SolutionUnlocks.query.filter_by(
-                user_id=user_id, target=solution_id
+            unlock = app.db.session.scalars(
+                select(SolutionUnlocks)
+                .filter_by(user_id=user_id, target=solution_id)
+                .limit(1)
             ).first()
             assert unlock is not None
             assert unlock.user_id == user_id
@@ -1057,8 +1082,10 @@ def test_api_complete_solution_unlock_flow():
             assert r.status_code == 403
 
             # Step 17: Verify no unlock was recorded for the other user
-            other_unlock = SolutionUnlocks.query.filter_by(
-                user_id=other_user_id, target=solution_id
+            other_unlock = app.db.session.scalars(
+                select(SolutionUnlocks)
+                .filter_by(user_id=other_user_id, target=solution_id)
+                .limit(1)
             ).first()
             assert other_unlock is None
 
@@ -1169,7 +1196,7 @@ def test_api_solutions_respect_admins_only_challenge_visibility():
                 json={"target": solution_id, "type": "solutions"},
             )
             assert r.status_code == 403, r.get_json()
-            assert Unlocks.query.count() == 0
+            assert app.db.session.scalar(select(func.count()).select_from(Unlocks)) == 0
 
             unlock = SolutionUnlocks(user_id=2, target=solution_id)
             app.db.session.add(unlock)

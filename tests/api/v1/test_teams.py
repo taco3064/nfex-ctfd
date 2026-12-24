@@ -2,6 +2,7 @@
 # -*- coding: utf-8 -*-
 
 from freezegun import freeze_time
+from sqlalchemy import func, select
 
 from CTFd.models import Awards, Fails, Solves, Teams, Users
 from CTFd.utils import set_config
@@ -104,7 +105,9 @@ def test_api_teams_post_admin():
             assert r.status_code == 200
 
             # Make sure password was hashed properly
-            team = Teams.query.filter_by(email="team@team.com").first()
+            team = app.db.session.scalars(
+                select(Teams).filter_by(email="team@team.com").limit(1)
+            ).first()
             assert team
             assert verify_password("password", team.password)
 
@@ -119,7 +122,9 @@ def test_api_teams_post_admin():
                     "nonce": sess.get("nonce"),
                 }
             r = client.post("/teams/join", data=data)
-            user = Users.query.filter_by(id=2).first()
+            user = app.db.session.scalars(
+                select(Users).filter_by(id=2).limit(1)
+            ).first()
             assert user.team_id == 1
     destroy_ctfd(app)
 
@@ -146,7 +151,7 @@ def test_api_teams_post_admin_duplicate():
             assert r.status_code == 400
             assert resp["errors"]["name"]
             assert resp["success"] is False
-            assert Teams.query.count() == 1
+            assert app.db.session.scalar(select(func.count()).select_from(Teams)) == 1
 
             # Duplicate email
             r = client.post(
@@ -164,7 +169,7 @@ def test_api_teams_post_admin_duplicate():
             assert r.status_code == 400
             assert resp["errors"]["email"]
             assert resp["success"] is False
-            assert Teams.query.count() == 1
+            assert app.db.session.scalar(select(func.count()).select_from(Teams)) == 1
     destroy_ctfd(app)
 
 
@@ -249,7 +254,9 @@ def test_api_team_patch_admin():
                     "affiliation": "changed",
                 },
             )
-            team = Teams.query.filter_by(id=1).first()
+            team = app.db.session.scalars(
+                select(Teams).filter_by(id=1).limit(1)
+            ).first()
             assert r.status_code == 200
             assert r.get_json()["data"]["affiliation"] == "changed"
             assert verify_password("password", team.password)
@@ -284,7 +291,7 @@ def test_api_team_delete_admin():
             assert r.status_code == 200
             assert r.get_json().get("data") is None
 
-        for user in Users.query.all():
+        for user in app.db.session.scalars(select(Users)).unique().all():
             assert user.team_id is None
     destroy_ctfd(app)
 
@@ -366,7 +373,7 @@ def test_api_team_patch_me_logged_in_admin_captain():
     """Can an admin patch /api/v1/teams/me if logged in as a team captain"""
     app = create_ctfd(user_mode="teams")
     with app.app_context():
-        admin = Users.query.filter_by(id=1).first()
+        admin = app.db.session.scalars(select(Users).filter_by(id=1).limit(1)).first()
         user = gen_user(app.db)
         team = gen_team(app.db)
         team.members.append(user)
@@ -391,7 +398,7 @@ def test_api_team_patch_me_logged_in_admin_captain():
             )
             assert r.status_code == 200
 
-        team = Teams.query.filter_by(id=1).first()
+        team = app.db.session.scalars(select(Teams).filter_by(id=1).limit(1)).first()
         assert team.name == "team_name"
     destroy_ctfd(app)
 
@@ -459,7 +466,7 @@ def test_api_team_get_solves_after_freze_time():
         with freeze_time("2017-10-8"):
             gen_solve(app.db, user_id=3, team_id=1, challenge_id=chal2_id)
 
-            assert Solves.query.count() == 2
+            assert app.db.session.scalar(select(func.count()).select_from(Solves)) == 2
 
             with login_as_user(app) as client:
                 r = client.get("/api/v1/teams/1/solves")
@@ -541,7 +548,7 @@ def test_api_team_get_fails_after_freze_time():
         with freeze_time("2017-10-8"):
             gen_fail(app.db, user_id=3, team_id=1, challenge_id=chal2_id)
 
-            assert Fails.query.count() == 2
+            assert app.db.session.scalar(select(func.count()).select_from(Fails)) == 2
 
             with login_as_user(app) as client:
                 r = client.get("/api/v1/teams/1/fails")
@@ -616,7 +623,7 @@ def test_api_team_get_awards_after_freze_time():
         with freeze_time("2017-10-8"):
             gen_award(app.db, user_id=3)
 
-            assert Awards.query.count() == 2
+            assert app.db.session.scalar(select(func.count()).select_from(Awards)) == 2
 
             with login_as_user(app) as client:
                 r = client.get("/api/v1/teams/1/awards")
@@ -662,7 +669,9 @@ def test_api_team_patch_password():
                 "success": False,
             }
 
-            team = Teams.query.filter_by(id=1).first()
+            team = app.db.session.scalars(
+                select(Teams).filter_by(id=1).limit(1)
+            ).first()
             assert (
                 verify_password(plaintext="new_password", ciphertext=team.password)
                 is False
@@ -686,7 +695,9 @@ def test_api_team_patch_password():
                 json={"confirm": "password", "password": "new_password"},
             )
             assert r.status_code == 200
-            team = Teams.query.filter_by(id=1).first()
+            team = app.db.session.scalars(
+                select(Teams).filter_by(id=1).limit(1)
+            ).first()
             assert verify_password(plaintext="new_password", ciphertext=team.password)
 
             # Test that the captain's password is also accepted
@@ -695,7 +706,9 @@ def test_api_team_patch_password():
                 json={"confirm": "captain", "password": "captain_password"},
             )
             assert r.status_code == 200
-            team = Teams.query.filter_by(id=1).first()
+            team = app.db.session.scalars(
+                select(Teams).filter_by(id=1).limit(1)
+            ).first()
             assert verify_password(
                 plaintext="captain_password", ciphertext=team.password
             )
@@ -735,7 +748,9 @@ def test_api_team_disbanding_disabled():
     with app.app_context():
         set_config("team_disbanding", "disabled")
         team = gen_team(app.db)
-        captain = Users.query.filter_by(id=team.captain_id).first()
+        captain = app.db.session.scalars(
+            select(Users).filter_by(id=team.captain_id).limit(1)
+        ).first()
         app.db.session.commit()
         with login_as_user(app, name=captain.name) as client:
             r = client.delete("/api/v1/teams/me", json="")
@@ -804,7 +819,7 @@ def test_api_accessing_hidden_banned_users():
         register_user(app, name="user2", email="user2@examplectf.com")
         register_user(app, name="visible_user", email="visible_user@examplectf.com")
 
-        user = Users.query.filter_by(id=2).first()
+        user = app.db.session.scalars(select(Users).filter_by(id=2).limit(1)).first()
         team = gen_team(
             app.db, name="hidden_team", email="hidden_team@examplectf.com", hidden=True
         )
@@ -812,7 +827,7 @@ def test_api_accessing_hidden_banned_users():
         user.team_id = team.id
         app.db.session.commit()
 
-        user = Users.query.filter_by(id=3).first()
+        user = app.db.session.scalars(select(Users).filter_by(id=3).limit(1)).first()
         team = gen_team(
             app.db, name="banned_team", email="banned_team@examplectf.com", banned=True
         )

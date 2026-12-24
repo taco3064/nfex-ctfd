@@ -2,6 +2,7 @@
 # -*- coding: utf-8 -*-
 
 from flask import jsonify
+from sqlalchemy import select
 
 from CTFd.cache import clear_standings
 from CTFd.models import Users
@@ -127,7 +128,7 @@ def test_scoreboard_tie_break_ordering_with_awards_under_teams():
         gen_solve(app.db, user_id=2, team_id=1, challenge_id=1)
         gen_solve(app.db, user_id=6, team_id=2, challenge_id=2)
 
-        user = Users.query.filter_by(id=2).first()
+        user = app.db.session.scalars(select(Users).filter_by(id=2).limit(1)).first()
 
         with login_as_user(app, user.name) as client:
             r = client.get("/api/v1/scoreboard")

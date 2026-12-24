@@ -3,6 +3,8 @@
 
 import datetime
 
+from sqlalchemy import func, select
+
 from CTFd.models import Tokens, Users
 from CTFd.schemas.tokens import TokenSchema
 from CTFd.utils.security.auth import generate_user_token
@@ -20,7 +22,9 @@ def test_api_tag_list_post():
             assert r.status_code == 200
             resp = r.get_json()
             value = resp["data"]["value"]
-            token = Tokens.query.filter_by(value=value).first()
+            token = app.db.session.scalars(
+                select(Tokens).filter_by(value=value).limit(1)
+            ).first()
             assert token.user_id == user_id
             assert token.expiration > datetime.datetime.utcnow()
 
@@ -29,7 +33,9 @@ def test_api_tag_list_post():
             assert r.status_code == 200
             resp = r.get_json()
             value = resp["data"]["value"]
-            token = Tokens.query.filter_by(value=value).first()
+            token = app.db.session.scalars(
+                select(Tokens).filter_by(value=value).limit(1)
+            ).first()
             assert token.user_id == user_id
             assert token.expiration.year == 9999
     destroy_ctfd(app)
@@ -98,19 +104,23 @@ def test_api_token_delete():
         with login_as_user(app, username) as client:
             r = client.delete("/api/v1/tokens/" + str(token_id), json="")
             assert r.status_code == 200
-            assert Tokens.query.count() == 0
+            assert app.db.session.scalar(select(func.count()).select_from(Tokens)) == 0
 
         # Can be deleted by admins
-        user = Users.query.filter_by(id=user_id).first()
+        user = app.db.session.scalars(
+            select(Users).filter_by(id=user_id).limit(1)
+        ).first()
         token = generate_user_token(user)
         token_id = token.id
         with login_as_user(app, "admin") as client:
             r = client.delete("/api/v1/tokens/" + str(token_id), json="")
             assert r.status_code == 200
-            assert Tokens.query.count() == 0
+            assert app.db.session.scalar(select(func.count()).select_from(Tokens)) == 0
 
         # First user
-        first_user = Users.query.filter_by(id=user_id).first()
+        first_user = app.db.session.scalars(
+            select(Users).filter_by(id=user_id).limit(1)
+        ).first()
         token = generate_user_token(first_user)
         token_id = token.id
         # Second user
@@ -119,5 +129,5 @@ def test_api_token_delete():
         with login_as_user(app, username2) as client:
             r = client.delete("/api/v1/tokens/" + str(token_id), json="")
             assert r.status_code == 404
-            assert Tokens.query.count() == 1
+            assert app.db.session.scalar(select(func.count()).select_from(Tokens)) == 1
     destroy_ctfd(app)

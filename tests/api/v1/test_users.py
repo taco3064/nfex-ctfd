@@ -4,6 +4,7 @@
 from unittest.mock import patch
 
 from freezegun import freeze_time
+from sqlalchemy import func, select
 
 from CTFd.models import Awards, Fails, Solves, Users
 from CTFd.schemas.users import UserSchema
@@ -98,7 +99,9 @@ def test_api_users_post_admin():
             assert r.status_code == 200
 
             # Make sure password was hashed properly
-            user = Users.query.filter_by(email="user@user.com").first()
+            user = app.db.session.scalars(
+                select(Users).filter_by(email="user@user.com").limit(1)
+            ).first()
             assert user
             assert verify_password("password", user.password)
 
@@ -129,7 +132,9 @@ def test_api_users_post_admin_with_attributes():
             assert r.status_code == 200
 
             # Make sure password was hashed properly
-            user = Users.query.filter_by(email="user@user.com").first()
+            user = app.db.session.scalars(
+                select(Users).filter_by(email="user@user.com").limit(1)
+            ).first()
             assert user
             assert verify_password("password", user.password)
             assert user.banned
@@ -157,7 +162,7 @@ def test_api_users_post_admin_duplicate_information():
             assert r.status_code == 400
             assert resp["errors"]["email"]
             assert resp["success"] is False
-            assert Users.query.count() == 2
+            assert app.db.session.scalar(select(func.count()).select_from(Users)) == 2
 
             # Duplicate user
             r = client.post(
@@ -172,7 +177,7 @@ def test_api_users_post_admin_duplicate_information():
             assert r.status_code == 400
             assert resp["errors"]["name"]
             assert resp["success"] is False
-            assert Users.query.count() == 2
+            assert app.db.session.scalar(select(func.count()).select_from(Users)) == 2
     destroy_ctfd(app)
 
 
@@ -180,7 +185,7 @@ def test_api_users_post_admin_duplicate_admin_email():
     """Creating a user with an email matching the calling admin's returns 400, not 500"""
     app = create_ctfd()
     with app.app_context():
-        admin = Users.query.filter_by(id=1).first()
+        admin = app.db.session.scalars(select(Users).filter_by(id=1).limit(1)).first()
         with login_as_user(app, "admin") as client:
             r = client.post(
                 "/api/v1/users",
@@ -194,7 +199,7 @@ def test_api_users_post_admin_duplicate_admin_email():
             resp = r.get_json()
             assert resp["success"] is False
             assert resp["errors"]
-            assert Users.query.count() == 1
+            assert app.db.session.scalar(select(func.count()).select_from(Users)) == 1
     destroy_ctfd(app)
 
 
@@ -236,7 +241,7 @@ def test_api_users_patch_admin_duplicate_information():
             assert r.status_code == 400
             assert resp["errors"]["email"]
             assert resp["success"] is False
-            assert Users.query.count() == 3
+            assert app.db.session.scalar(select(func.count()).select_from(Users)) == 3
     destroy_ctfd(app)
 
 
@@ -278,7 +283,7 @@ def test_api_users_patch_duplicate_information():
             assert r.status_code == 400
             assert resp["errors"]["name"]
             assert resp["success"] is False
-            assert Users.query.count() == 3
+            assert app.db.session.scalar(select(func.count()).select_from(Users)) == 3
     destroy_ctfd(app)
 
 
@@ -387,13 +392,16 @@ def test_api_user_delete_admin():
     app = create_ctfd()
     with app.app_context():
         register_user(app)
-        user = Users.query.filter_by(id=2).first()
+        user = app.db.session.scalars(select(Users).filter_by(id=2).limit(1)).first()
         simulate_user_activity(app.db, user=user)
         with login_as_user(app, "admin") as client:
             r = client.delete("/api/v1/users/2", json="")
             assert r.status_code == 200
             assert r.get_json().get("data") is None
-        assert Users.query.filter_by(id=2).first() is None
+        assert (
+            app.db.session.scalars(select(Users).filter_by(id=2).limit(1)).first()
+            is None
+        )
     destroy_ctfd(app)
 
 
@@ -467,7 +475,9 @@ def test_api_admin_user_patch_me_logged_in():
             assert r.status_code == 200
             assert r.get_json()["data"]["country"] == "US"
 
-            user = Users.query.filter_by(id=1).first()
+            user = app.db.session.scalars(
+                select(Users).filter_by(id=1).limit(1)
+            ).first()
             assert user.name == "user"
             assert user.email == "user@examplectf.com"
     destroy_ctfd(app)
@@ -514,7 +524,7 @@ def test_api_user_change_email():
     app = create_ctfd()
     with app.app_context():
         register_user(app)
-        user = Users.query.filter_by(id=2).first()
+        user = app.db.session.scalars(select(Users).filter_by(id=2).limit(1)).first()
         app.db.session.commit()
         with login_as_user(app) as client:
             # Test users can't submit null
@@ -535,7 +545,9 @@ def test_api_user_change_email():
             resp = r.get_json()
             assert resp["data"]["email"] == "new_email@email.com"
             assert resp["success"] is True
-            user = Users.query.filter_by(id=2).first()
+            user = app.db.session.scalars(
+                select(Users).filter_by(id=2).limit(1)
+            ).first()
             assert user.email == "new_email@email.com"
     destroy_ctfd(app)
 
@@ -546,7 +558,7 @@ def test_api_user_change_verify_email():
     with app.app_context():
         set_config("verify_emails", True)
         register_user(app)
-        user = Users.query.filter_by(id=2).first()
+        user = app.db.session.scalars(select(Users).filter_by(id=2).limit(1)).first()
         user.verified = True
         app.db.session.commit()
         with login_as_user(app) as client:
@@ -558,7 +570,9 @@ def test_api_user_change_verify_email():
             resp = r.get_json()
             assert resp["data"]["email"] == "new_email@email.com"
             assert resp["success"] is True
-            user = Users.query.filter_by(id=2).first()
+            user = app.db.session.scalars(
+                select(Users).filter_by(id=2).limit(1)
+            ).first()
             assert user.verified is False
     destroy_ctfd(app)
 
@@ -673,7 +687,7 @@ def test_api_user_get_solves_after_freze_time():
             chal2 = gen_solve(app.db, user_id=2, challenge_id=chal2_id)
 
             # There should now be two solves assigned to the same user.
-            assert Solves.query.count() == 2
+            assert app.db.session.scalar(select(func.count()).select_from(Solves)) == 2
 
             # User 2 should have 2 solves when seen by themselves
             client = login_as_user(app, name="user1")
@@ -748,7 +762,7 @@ def test_api_user_get_fails_after_freze_time():
             chal2 = gen_fail(app.db, user_id=2, challenge_id=chal2_id)
 
             # There should now be two fails assigned to the same user.
-            assert Fails.query.count() == 2
+            assert app.db.session.scalar(select(func.count()).select_from(Fails)) == 2
 
             # User 2 should have 2 fail when seen by themselves
             client = login_as_user(app, name="user1")
@@ -816,7 +830,7 @@ def test_api_user_get_awards_after_freze_time():
             gen_award(app.db, user_id=2)
 
             # There should now be two awards assigned to the same user.
-            assert Awards.query.count() == 2
+            assert app.db.session.scalar(select(func.count()).select_from(Awards)) == 2
 
             # User 2 should have 2 awards when seen by themselves
             client = login_as_user(app, name="user1")
@@ -847,7 +861,9 @@ def test_api_accessing_hidden_users():
         register_user(
             app, name="hidden_user", email="hidden_user@examplectf.com"
         )  # ID 3
-        user = Users.query.filter_by(name="hidden_user").first()
+        user = app.db.session.scalars(
+            select(Users).filter_by(name="hidden_user").limit(1)
+        ).first()
         user.hidden = True
         app.db.session.commit()
 
@@ -880,7 +896,9 @@ def test_api_accessing_banned_users():
         register_user(
             app, name="banned_user", email="banned_user@examplectf.com"
         )  # ID 3
-        user = Users.query.filter_by(name="banned_user").first()
+        user = app.db.session.scalars(
+            select(Users).filter_by(name="banned_user").limit(1)
+        ).first()
         user.banned = True
         app.db.session.commit()
 

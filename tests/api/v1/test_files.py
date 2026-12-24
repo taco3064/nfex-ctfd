@@ -6,6 +6,8 @@ import pathlib
 import shutil
 from io import BytesIO
 
+from sqlalchemy import func, select
+
 from CTFd.models import ChallengeFiles, Challenges, Files
 from tests.helpers import (
     create_ctfd,
@@ -75,7 +77,7 @@ def test_api_files_post_admin():
                 },
             )
             assert r.status_code == 200
-            f = Files.query.filter_by(id=1).first()
+            f = app.db.session.scalars(select(Files).filter_by(id=1).limit(1)).first()
             assert f.sha1sum == "9032bbc224ed8b39183cb93b9a7447727ce67f9d"
             os.remove(os.path.join(app.config["UPLOAD_FOLDER"] + "/" + f.location))
     destroy_ctfd(app)
@@ -91,8 +93,10 @@ def test_api_file_get_admin():
             location="0bf1a55a5cd327c07af15df260979668/bird.swf",
             challenge_id=chal.id,
         )
-        assert Files.query.count() == 1
-        assert ChallengeFiles.query.count() == 1
+        assert app.db.session.scalar(select(func.count()).select_from(Files)) == 1
+        assert (
+            app.db.session.scalar(select(func.count()).select_from(ChallengeFiles)) == 1
+        )
         assert f in chal.files
         with login_as_user(app, "admin") as client:
             r = client.get("/api/v1/files/1", json="")
@@ -117,8 +121,11 @@ def test_api_file_delete_admin():
                 location="0bf1a55a5cd327c07af15df260979668/bird.swf",
                 challenge_id=chal.id,
             )
-            assert Files.query.count() == 1
-            assert ChallengeFiles.query.count() == 1
+            assert app.db.session.scalar(select(func.count()).select_from(Files)) == 1
+            assert (
+                app.db.session.scalar(select(func.count()).select_from(ChallengeFiles))
+                == 1
+            )
             assert f in chal.files
 
             # Make sure the file was created
@@ -127,9 +134,18 @@ def test_api_file_delete_admin():
             with login_as_user(app, "admin") as client:
                 r = client.delete("/api/v1/files/1", json="")
                 assert r.status_code == 200
-                assert Files.query.count() == 0
-                assert ChallengeFiles.query.count() == 0
-                chal = Challenges.query.filter_by(id=1).first()
+                assert (
+                    app.db.session.scalar(select(func.count()).select_from(Files)) == 0
+                )
+                assert (
+                    app.db.session.scalar(
+                        select(func.count()).select_from(ChallengeFiles)
+                    )
+                    == 0
+                )
+                chal = app.db.session.scalars(
+                    select(Challenges).filter_by(id=1).limit(1)
+                ).first()
                 assert f not in chal.files
 
                 # Make sure the API call deleted the file
@@ -160,7 +176,7 @@ def test_api_file_custom_location():
                 },
             )
             assert r.status_code == 200
-            f = Files.query.filter_by(id=1).first()
+            f = app.db.session.scalars(select(Files).filter_by(id=1).limit(1)).first()
             assert f.sha1sum == "9032bbc224ed8b39183cb93b9a7447727ce67f9d"
             assert f.location == "testing/asdf.txt"
             r = client.get("/files/" + f.location)
@@ -177,7 +193,7 @@ def test_api_file_custom_location():
             # Test deletion
             r = client.delete("/api/v1/files/1", json="")
             assert r.status_code == 200
-            assert Files.query.count() == 0
+            assert app.db.session.scalar(select(func.count()).select_from(Files)) == 0
 
             target = pathlib.Path(app.config["UPLOAD_FOLDER"]) / f.location
             assert target.exists() is False
@@ -221,7 +237,7 @@ def test_api_file_overwrite_by_location():
                 },
             )
             assert r.status_code == 200
-            f = Files.query.filter_by(id=1).first()
+            f = app.db.session.scalars(select(Files).filter_by(id=1).limit(1)).first()
             r = client.get("/files/" + f.location)
             assert r.get_data(as_text=True) == "test file content"
 
@@ -235,7 +251,7 @@ def test_api_file_overwrite_by_location():
                 },
             )
             assert r.status_code == 200
-            f = Files.query.filter_by(id=1).first()
+            f = app.db.session.scalars(select(Files).filter_by(id=1).limit(1)).first()
             r = client.get("/files/" + f.location)
             assert f.sha1sum == "0ee7eb85ac0b8d8ae03f3080589157cde553b13f"
             assert r.get_data(as_text=True) == "testing new uploaded file content"

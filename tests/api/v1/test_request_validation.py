@@ -4,6 +4,7 @@ contract/ do not look
 """
 
 from pydantic import BaseModel, model_validator
+from sqlalchemy import select
 
 from CTFd.models import Pages, Submissions
 from tests.helpers import create_ctfd, destroy_ctfd, gen_challenge, login_as_user
@@ -18,7 +19,10 @@ def test_boolean_for_a_text_field_is_stored_as_text():
                 json={"title": True, "route": "page", "content": "content"},
             )
             assert r.status_code == 200
-        assert Pages.query.filter_by(route="page").one().title == "True"
+        assert (
+            app.db.session.scalars(select(Pages).filter_by(route="page")).one().title
+            == "True"
+        )
     destroy_ctfd(app)
 
 
@@ -37,7 +41,10 @@ def test_fraction_for_an_integer_field_is_cut_to_the_whole_number():
                 },
             )
             assert r.status_code == 200
-        assert Submissions.query.one().challenge_id == challenge_id
+        assert (
+            app.db.session.scalars(select(Submissions)).one().challenge_id
+            == challenge_id
+        )
     destroy_ctfd(app)
 
 

@@ -1,5 +1,7 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
+from sqlalchemy import func, select
+
 from CTFd.models import Teams, Users
 from CTFd.utils import get_config, set_config
 from tests.helpers import create_ctfd, destroy_ctfd, gen_team, login_as_user
@@ -195,8 +197,8 @@ def test_teams_are_removed_after_migrating_from_team_mode_to_user_mode():
 
             gen_team(app.db)
 
-            assert Users.query.count() == 5
-            assert Teams.query.count() == 1
+            assert app.db.session.scalar(select(func.count()).select_from(Users)) == 5
+            assert app.db.session.scalar(select(func.count()).select_from(Teams)) == 1
 
             r = admin.patch("/api/v1/configs", json={"user_mode": "users"})
             assert r.status_code == 200
@@ -211,9 +213,9 @@ def test_teams_are_removed_after_migrating_from_team_mode_to_user_mode():
             r = admin.post("/admin/reset", data=data)
             assert r.status_code == 302
 
-            assert Users.query.count() == 5
-            assert Teams.query.count() == 0
+            assert app.db.session.scalar(select(func.count()).select_from(Users)) == 5
+            assert app.db.session.scalar(select(func.count()).select_from(Teams)) == 0
 
-            for user in Users.query.all():
+            for user in app.db.session.scalars(select(Users)).unique().all():
                 assert user.team is None
     destroy_ctfd(app)
