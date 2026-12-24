@@ -1,82 +1,53 @@
-# ![](https://github.com/CTFd/CTFd/blob/master/CTFd/themes/core/static/img/logo.png?raw=true)
+# nfex-ctfd
 
-![CTFd MySQL CI](https://github.com/CTFd/CTFd/workflows/CTFd%20MySQL%20CI/badge.svg?branch=master)
-![Linting](https://github.com/CTFd/CTFd/workflows/Linting/badge.svg?branch=master)
-[![Documentation Status](https://api.netlify.com/api/v1/badges/6d10883a-77bb-45c1-a003-22ce1284190e/deploy-status)](https://docs.ctfd.io)
+> **Nibfin experiments.** This repository is one of a series that tests how far [Nibfin](https://nibfin.com/) can go beyond everyday feature work. Each one starts from a Proposal with numbered rules. Nibfin splits it into Issues, its station writes and checks the work, and after every merge Nibfin starts a workflow that verifies the result.
+>
+> | Experiment | What Nibfin makes | Status |
+> | --- | --- | --- |
+> | [nfex-intro](https://github.com/taco3064/nfex-intro) | A narrated introduction film, as code | Done · [watch it](https://taco3064.github.io/nfex-intro/) |
+> | [nfex-3d](https://github.com/taco3064/nfex-3d) | A rigged 3D character, as code | In progress |
+> | [nfex-tetris](https://github.com/taco3064/nfex-tetris) | An old React 15 game, upgraded to React 19 | Upgrade done · [play it](https://taco3064.github.io/nfex-tetris/?lan=en) |
+> | [nfex-spring](https://github.com/taco3064/nfex-spring) | A Spring Boot 2.6 backend, upgraded to Spring Boot 4 | Upgrade done |
+> | [nfex-ctfd](https://github.com/taco3064/nfex-ctfd) | A Python platform on Flask 2 and SQLAlchemy 1.4, brought to the current releases | In progress |
+>
+> **Try Nibfin:** [Quick start](https://nibfin.com/quick-start/) · [How it works](https://nibfin.com/how-it-works/) · [Beyond software](https://nibfin.com/extended-uses/) · [Live results](https://nibfin.com/live/) · [GitHub Marketplace](https://github.com/marketplace/nibfin) · [Claude plugin](https://claude.ai/customize/plugins/id/9d673008-814c-47be-8563-b7cfa7d05827%40anthropic-plugin-directory?via=directory)
 
-## What is CTFd?
+A Capture The Flag platform that people run real competitions on, whose Python dependencies Nibfin brings to their current releases without changing what players, admins and API clients see.
 
-CTFd is a Capture The Flag framework focusing on ease of use and customizability. It comes with everything you need to run a CTF and it's easy to customize with plugins and themes.
+**This is a fork, with thanks to [Kevin Chung](https://github.com/ColdHeat), its author, and to the [CTFd](https://github.com/CTFd) contributors.** The platform and its design are the original authors' work, from [CTFd/CTFd](https://github.com/CTFd/CTFd), licensed under the [Apache License 2.0](LICENSE). Please give that repository your star, and use it, not this fork, to run a competition. The original documentation is kept in this fork: [ORIGINAL-README.md](ORIGINAL-README.md).
 
-![CTFd is a CTF in a can.](https://github.com/CTFd/CTFd/blob/master/CTFd/themes/core/static/img/scoreboard.png?raw=true)
+**Why this project.** It is a living product with about 24,000 lines of Python and more than 700 tests, and it still builds on releases that the Python community finds hard to leave: SQLAlchemy 1.4, Pydantic 1, marshmallow 2, Flask 2 and WTForms 2. Each of them changed how code is written, and they meet in the same models, forms and API. It also has to work on SQLite, MySQL, MariaDB and PostgreSQL. Can Nibfin upgrade all of it and move the code to the style the new versions recommend, while old databases, exports and API tokens keep working?
 
-## Features
+## How Nibfin builds this
 
-- Create your own challenges, categories, hints, and flags from the Admin Interface
-  - Dynamic Scoring Challenges
-  - Unlockable challenge support
-  - Challenge plugin architecture to create your own custom challenges
-  - Static & Regex based flags
-    - Custom flag plugins
-  - Unlockable hints
-  - File uploads to the server or an Amazon S3-compatible backend
-  - Limit challenge attempts & hide challenges
-  - Automatic bruteforce protection
-- Individual and Team based competitions
-  - Have users play on their own or form teams to play together
-- Scoreboard with automatic tie resolution
-  - Hide Scores from the public
-  - Freeze Scores at a specific time
-- Scoregraphs comparing the top 10 teams and team progress graphs
-- Markdown content management system
-- SMTP + Mailgun email support
-  - Email confirmation support
-  - Forgot password support
-- Automatic competition starting and ending
-- Team management, hiding, and banning
-- Customize everything using the [plugin](https://docs.ctfd.io/docs/plugins/overview) and [theme](https://docs.ctfd.io/docs/themes/overview) interfaces
-- Importing and Exporting of CTF data for archival
-- And a lot more...
+| Step | In this repo |
+| --- | --- |
+| Proposal | What the platform does and the upgrade rules, with numbered rules: what a user or client sees, how current the dependencies must be, and the order of an upgrade |
+| Issues | One request, which Nibfin splits into [Issues](https://github.com/taco3064/nfex-ctfd/issues?q=is%3Aissue): tests first, then the upgrades and the rewrites, then the clean-up. `Blocked by` decides the order |
+| Build | Nibfin's station writes the code for each Issue, checks the result against the rules and merges it |
+| Verify | After each merge, Nibfin starts the `Test` workflow, which runs the tests on four databases, and the `E2E` workflow, which starts the container image with MariaDB and Redis and calls it over HTTP |
 
-## Install
+## Use it as a reference
 
-The easiest way to get started is to use a [Hosted CTFd instance](https://ctfd.io/pricing/).
+| To see | Look at |
+| --- | --- |
+| How the checks and the verification after each merge are set up | [`.nibfin/settings.json`](.nibfin/settings.json) and [`.github/workflows/`](.github/workflows/) |
+| How the request is split and ordered | [Issues](https://github.com/taco3064/nfex-ctfd/issues?q=is%3Aissue) |
 
-For self-hosted installations, check out the [CTFd docs](https://docs.ctfd.io/) for [deployment options](https://docs.ctfd.io/docs/deployment/installation) and the [Getting Started](https://docs.ctfd.io/tutorials/getting-started/) guide.
+## Scripts
 
-Below is a summary of a few options for self-hosting CTFd:
+The project uses [uv](https://docs.astral.sh/uv/), which also installs the right Python version.
 
-### Docker
+| Script | Does |
+| --- | --- |
+| `uv run serve.py` | Runs the platform at http://localhost:4000 with a SQLite database |
+| `uv run make test` | Runs the tests; `TESTING_DATABASE_URL` chooses the database |
+| `uv run ruff check CTFd/ migrations/ tests/` | Lints the Python source |
+| `uv run ruff format .` | Formats the Python source |
+| `make requirements` | Writes `requirements.txt` from `uv.lock` |
 
-You can use Docker Compose with the following command from the source repository:
+## Build your own with Nibfin
 
-`docker compose up`
+Write a Proposal for what you want, and Nibfin plans the Issues, builds each one, verifies the result after every merge and opens a fix when a check fails. It runs on your own Claude subscription, and you can drive it from a chat through the [Nibfin MCP](https://nibfin.com/mcp/).
 
-To use the auto-generated Docker images directly:
-
-`docker run -p 8000:8000 -it ctfd/ctfd`
-
-### Development
-
-1. Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and run `uv sync` to create a virtualenv with the dependencies installed.
-   - You can also install into an existing environment with `pip install -r requirements.txt`, which is generated from `uv.lock`.
-2. Modify [CTFd/config.ini](https://github.com/CTFd/CTFd/blob/master/CTFd/config.ini) to your liking.
-3. Use `uv run serve.py` or `uv run flask run` in a terminal to drop into debug mode.
-
-## Live Demo
-
-https://demo.ctfd.io/
-
-## Support
-
-If you prefer commercial support or have a special project, feel free to [contact us](https://ctfd.io/contact/).
-
-## Managed Hosting
-
-Looking to use CTFd but don't want to deal with managing infrastructure? Check out [the CTFd website](https://ctfd.io/) for managed CTFd deployments.
-
-## Credits
-
-- Logo by [Laura Barbera](http://www.laurabb.com/)
-- Theme by [Christopher Thompson](https://github.com/breadchris)
-- Notification Sound by [Terrence Martin](https://soundcloud.com/tj-martin-composer)
+[Get started](https://nibfin.com/quick-start/) · [See what else it builds](https://nibfin.com/extended-uses/) · [Install from GitHub Marketplace](https://github.com/marketplace/nibfin)

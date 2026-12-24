@@ -1,0 +1,87 @@
+name: Test
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # uv installs the Python version that .python-version names.
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+      - run: uv lock --check
+      - run: uv run --frozen ruff check CTFd/ migrations/ tests/
+      - run: uv run --frozen ruff format --check .
+      - run: uv run --frozen make translations-lint
+      - name: requirements.txt matches uv.lock
+        run: |
+          make requirements
+          git diff --exit-code requirements.txt
+
+  test:
+    name: test (${{ matrix.database }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - database: sqlite
+            url: sqlite://
+          - database: mysql
+            image: mysql:8.0
+            port: 3306
+            url: mysql+pymysql://root:password@127.0.0.1:3306/ctfd
+          - database: mariadb
+            image: mariadb:10.11
+            port: 3306
+            url: mysql+pymysql://root:password@127.0.0.1:3306/ctfd
+          - database: postgres
+            image: postgres:17
+            port: 5432
+            url: postgres://postgres:password@127.0.0.1:5432/ctfd
+    services:
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+      - name: Start the database
+        if: matrix.image
+        env:
+          IMAGE: ${{ matrix.image }}
+          PORT: ${{ matrix.port }}
+        run: |
+          docker run --detach --name database --publish "$PORT:$PORT" \
+            --env MYSQL_ROOT_PASSWORD=password \
+            --env POSTGRES_PASSWORD=password \
+            "$IMAGE"
+          # Both images restart the server once while they initialise it, so it must
+          # answer over TCP, which it does only after that.
+          for _ in $(seq 60); do
+            if docker exec database sh -c \
+              'pg_isready -h 127.0.0.1 || mysqladmin ping -h 127.0.0.1 -ppassword || mariadb-admin ping -h 127.0.0.1 -ppassword' \
+              > /dev/null 2>&1; then exit 0; fi
+            sleep 2
+          done
+          docker logs database
+          exit 1
+      - run: uv run --frozen make test
+        env:
+          AWS_ACCESS_KEY_ID: test
+          AWS_SECRET_ACCESS_KEY: test
+          TESTING_DATABASE_URL: ${{ matrix.url }}

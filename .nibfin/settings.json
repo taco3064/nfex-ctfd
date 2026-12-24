@@ -1,0 +1,17 @@
+{
+  "checks": [
+    "uv lock --check",
+    "uv sync --frozen",
+    "uv run --frozen ruff check CTFd/ migrations/ tests/",
+    "uv run --frozen ruff format --check .",
+    "uv run --frozen python -c \"import CTFd\"",
+    "bash -c 'diff <(grep -v \"^#\" requirements.txt) <(uv export --quiet --frozen --no-dev --no-hashes --no-emit-project | grep -v \"^#\")'"
+  ],
+  "verify": {
+    "test": { "workflow": "test.yml" },
+    "e2e": { "workflow": "e2e.yml" }
+  },
+  "models": {
+    "claude": { "deliver": "sonnet", "accept": "sonnet" }
+  }
+}

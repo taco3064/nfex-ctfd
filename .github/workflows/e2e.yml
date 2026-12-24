@@ -1,0 +1,57 @@
+name: E2E
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      mariadb:
+        image: mariadb:10.11
+        env:
+          MARIADB_ROOT_PASSWORD: password
+          MARIADB_DATABASE: ctfd
+        ports:
+          - 3306:3306
+        options: --health-cmd="healthcheck.sh --connect --innodb_initialized" --health-interval=5s --health-retries=20
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: true
+      - run: docker build --tag ctfd .
+      - name: Start the image with MariaDB and Redis
+        run: |
+          docker run --detach --name ctfd --network host \
+            --env DATABASE_URL=mysql+pymysql://root:password@127.0.0.1:3306/ctfd \
+            --env REDIS_URL=redis://127.0.0.1:6379 \
+            --env SECRET_KEY=e2e \
+            --env UPLOAD_FOLDER=/var/uploads \
+            ctfd
+          for _ in $(seq 90); do
+            if curl --fail --silent --output /dev/null http://127.0.0.1:8000/setup; then exit 0; fi
+            sleep 1
+          done
+          docker logs ctfd
+          exit 1
+      # The project brings its own end-to-end tests once tests/e2e exists.
+      - name: Run the end-to-end tests against it
+        run: |
+          if [ -d tests/e2e ]; then
+            uv run --frozen pytest -rf tests/e2e
+          fi
+        env:
+          E2E_BASE_URL: http://127.0.0.1:8000
+      - if: failure()
+        run: docker logs ctfd
