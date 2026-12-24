@@ -1,6 +1,7 @@
 from typing import Optional
 
 from flask import Blueprint
+from sqlalchemy import select
 from sqlalchemy.orm import Mapped, mapped_column
 
 from CTFd.exceptions.challenges import (
@@ -109,7 +110,9 @@ class DynamicValueChallenge(BaseChallenge):
         :param challenge:
         :return: Challenge object, data dictionary to be returned to the user
         """
-        challenge = DynamicChallenge.query.filter_by(id=challenge.id).first()
+        challenge = db.session.scalars(
+            select(DynamicChallenge).filter_by(id=challenge.id).limit(1)
+        ).first()
         data = super().read(challenge)
         data.update(
             {

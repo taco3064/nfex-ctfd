@@ -1,7 +1,8 @@
 from marshmallow import ValidationError, fields, validate, validates
 from marshmallow_sqlalchemy import auto_field
+from sqlalchemy import select
 
-from CTFd.models import Challenges, Modules
+from CTFd.models import Challenges, Modules, db
 from CTFd.schemas.base import BaseSchema, Integer
 
 
@@ -94,10 +95,9 @@ class ChallengeSchema(BaseSchema):
         if not ids:
             return
 
-        found = {
-            m.id
-            for m in Modules.query.with_entities(Modules.id).filter(Modules.id.in_(ids))
-        }
+        found = set(
+            db.session.scalars(select(Modules.id).where(Modules.id.in_(ids))).all()
+        )
         missing = sorted(ids - found)
         if missing:
             raise ValidationError(

@@ -2,21 +2,24 @@ from __future__ import division  # Use floating point for math calculations
 
 import math
 
-from CTFd.models import Solves
+from sqlalchemy import func, select
+
+from CTFd.models import Solves, db
 from CTFd.utils.modes import get_model
 
 
 def get_solve_count(challenge):
     Model = get_model()
 
-    solve_count = (
-        Solves.query.join(Model, Solves.account_id == Model.id)
-        .filter(
+    solve_count = db.session.scalar(
+        select(func.count())
+        .select_from(Solves)
+        .join(Model, Solves.account_id == Model.id)
+        .where(
             Solves.challenge_id == challenge.id,
             Model.hidden == False,
             Model.banned == False,
         )
-        .count()
     )
     return solve_count
 

@@ -3,6 +3,7 @@ import json
 from io import BytesIO, StringIO
 
 from marshmallow import ValidationError
+from sqlalchemy import select
 
 from CTFd.models import (
     Flags,
@@ -49,12 +50,12 @@ def dump_scoreboard_csv(admin=False):
     standings = get_standings(admin=admin)
 
     # Get all user fields in a specific order
-    user_fields = UserFields.query.all()
+    user_fields = db.session.scalars(select(UserFields)).all()
     user_field_ids = [f.id for f in user_fields]
     user_field_names = [f.name for f in user_fields]
 
     if is_teams_mode():
-        team_fields = TeamFields.query.all()
+        team_fields = db.session.scalars(select(TeamFields)).all()
         team_field_ids = [f.id for f in team_fields]
         team_field_names = [f.name for f in team_fields]
 
@@ -79,7 +80,9 @@ def dump_scoreboard_csv(admin=False):
         writer.writerow(header)
 
         for i, standing in enumerate(standings):
-            team = Teams.query.filter_by(id=standing.account_id).first()
+            team = db.session.scalars(
+                select(Teams).filter_by(id=standing.account_id).limit(1)
+            ).first()
 
             # Build field entries using the order of the field values
             team_field_entries = {f.field_id: f.value for f in team.field_entries}
@@ -146,7 +149,9 @@ def dump_scoreboard_csv(admin=False):
         writer.writerow(header)
 
         for i, standing in enumerate(standings):
-            user = Users.query.filter_by(id=standing.account_id).first()
+            user = db.session.scalars(
+                select(Users).filter_by(id=standing.account_id).limit(1)
+            ).first()
 
             # Build field entries using the order of the field values
             user_field_entries = {f.field_id: f.value for f in user.field_entries}
@@ -177,14 +182,14 @@ def dump_users_with_fields_csv():
     temp = StringIO()
     writer = csv.writer(temp)
 
-    user_fields = UserFields.query.all()
+    user_fields = db.session.scalars(select(UserFields)).all()
     user_field_ids = [f.id for f in user_fields]
     user_field_names = [f.name for f in user_fields]
 
     header = [column.name for column in Users.__mapper__.columns] + user_field_names
     writer.writerow(header)
 
-    responses = Users.query.all()
+    responses = db.session.scalars(select(Users)).unique().all()
 
     for curr in responses:
         user_field_entries = {f.field_id: f.value for f in curr.field_entries}
@@ -211,14 +216,14 @@ def dump_teams_with_fields_csv():
     temp = StringIO()
     writer = csv.writer(temp)
 
-    team_fields = TeamFields.query.all()
+    team_fields = db.session.scalars(select(TeamFields)).all()
     team_field_ids = [f.id for f in team_fields]
     team_field_names = [f.name for f in team_fields]
 
     header = [column.name for column in Teams.__mapper__.columns] + team_field_names
     writer.writerow(header)
 
-    responses = Teams.query.all()
+    responses = db.session.scalars(select(Teams)).unique().all()
 
     for curr in responses:
         team_field_entries = {f.field_id: f.value for f in curr.field_entries}
@@ -247,11 +252,11 @@ def dump_teams_with_members_fields_csv():
     temp = StringIO()
     writer = csv.writer(temp)
 
-    team_fields = TeamFields.query.all()
+    team_fields = db.session.scalars(select(TeamFields)).all()
     team_field_ids = [f.id for f in team_fields]
     team_field_names = [f.name for f in team_fields]
 
-    user_fields = UserFields.query.all()
+    user_fields = db.session.scalars(select(UserFields)).all()
     user_field_ids = [f.id for f in user_fields]
     user_field_names = [f.name for f in user_fields]
 
@@ -266,7 +271,7 @@ def dump_teams_with_members_fields_csv():
     )
     writer.writerow(header)
 
-    responses = Teams.query.all()
+    responses = db.session.scalars(select(Teams)).unique().all()
 
     for curr in responses:
         team_field_entries = {f.field_id: f.value for f in curr.field_entries}
@@ -307,11 +312,11 @@ def dump_users_teams_csv():
     temp = StringIO()
     writer = csv.writer(temp)
 
-    user_fields = UserFields.query.all()
+    user_fields = db.session.scalars(select(UserFields)).all()
     user_field_ids = [f.id for f in user_fields]
     user_field_names = [f.name for f in user_fields]
 
-    team_fields = TeamFields.query.all()
+    team_fields = db.session.scalars(select(TeamFields)).all()
     team_field_ids = [f.id for f in team_fields]
     team_field_names = [f.name for f in team_fields]
 
@@ -323,7 +328,7 @@ def dump_users_teams_csv():
     )
     writer.writerow(header)
 
-    for user in Users.query.all():
+    for user in db.session.scalars(select(Users)).unique().all():
         user_field_entries = {f.field_id: f.value for f in user.field_entries}
         user_field_values = [
             user_field_entries.get(f_id, "") for f_id in user_field_ids
@@ -389,7 +394,9 @@ def load_users_teams_csv(dict_reader):
         if not team_name:
             continue
 
-        team = Teams.query.filter_by(name=team_name).first()
+        team = db.session.scalars(
+            select(Teams).filter_by(name=team_name).limit(1)
+        ).first()
         if team is None:
             team_data = {
                 "name": team_name,
@@ -430,7 +437,7 @@ def dump_database_table(tablename):
     header = model.__mapper__.column_attrs.keys()
     writer.writerow(header)
 
-    responses = model.query.all()
+    responses = db.session.scalars(select(model)).unique().all()
 
     for curr in responses:
         writer.writerow([getattr(curr, column) for column in header])

@@ -1,9 +1,10 @@
 from marshmallow import ValidationError, post_dump, pre_load, validate
 from marshmallow.fields import Nested, String
 from marshmallow_sqlalchemy import auto_field
+from sqlalchemy import select
 from sqlalchemy.orm import load_only
 
-from CTFd.models import Brackets, UserFieldEntries, UserFields, Users
+from CTFd.models import Brackets, UserFieldEntries, UserFields, Users, db
 from CTFd.schemas.base import BaseSchema
 from CTFd.schemas.fields import UserFieldEntriesSchema
 from CTFd.utils import get_config, string_types
@@ -54,7 +55,9 @@ class UserSchema(BaseSchema):
             return data
         name = name.strip()
 
-        existing_user = Users.query.filter_by(name=name).first()
+        existing_user = db.session.scalars(
+            select(Users).filter_by(name=name).limit(1)
+        ).first()
         current_user = get_current_user()
         if is_admin():
             # Set to the user_id we are targetting or the instance id for self updates
@@ -93,7 +96,9 @@ class UserSchema(BaseSchema):
             return data
         email = email.strip()
 
-        existing_user = Users.query.filter_by(email=email).first()
+        existing_user = db.session.scalars(
+            select(Users).filter_by(email=email).limit(1)
+        ).first()
         current_user = get_current_user()
         if is_admin():
             # Set to the user_id we are targetting or the instance id for self updates
@@ -194,7 +199,9 @@ class UserSchema(BaseSchema):
             return data
 
         if is_admin():
-            bracket = Brackets.query.filter_by(id=bracket_id, type="users").first()
+            bracket = db.session.scalars(
+                select(Brackets).filter_by(id=bracket_id, type="users").limit(1)
+            ).first()
             if bracket is None:
                 raise ValidationError(
                     "Please provide a valid bracket id", field_name="bracket_id"
@@ -210,7 +217,9 @@ class UserSchema(BaseSchema):
                 current_user.bracket_id == int(bracket_id)
                 or current_user.bracket_id is None
             ):
-                bracket = Brackets.query.filter_by(id=bracket_id, type="users").first()
+                bracket = db.session.scalars(
+                    select(Brackets).filter_by(id=bracket_id, type="users").limit(1)
+                ).first()
                 if bracket is None:
                     raise ValidationError(
                         "Please provide a valid bracket id", field_name="bracket_id"
@@ -237,7 +246,9 @@ class UserSchema(BaseSchema):
         if is_admin():
             user_id = data.get("id")
             if user_id:
-                target_user = Users.query.filter_by(id=data["id"]).first()
+                target_user = db.session.scalars(
+                    select(Users).filter_by(id=data["id"]).limit(1)
+                ).first()
             else:
                 target_user = current_user
 
@@ -250,11 +261,13 @@ class UserSchema(BaseSchema):
                     field_id = f.get("field_id")
 
                     # # Check that we have an existing field for this. May be unnecessary b/c the foriegn key should enforce
-                    field = UserFields.query.filter_by(id=field_id).first_or_404()
+                    field = db.first_or_404(select(UserFields).filter_by(id=field_id))
 
                     # Get the existing field entry if one exists
-                    entry = UserFieldEntries.query.filter_by(
-                        field_id=field.id, user_id=target_user.id
+                    entry = db.session.scalars(
+                        select(UserFieldEntries)
+                        .filter_by(field_id=field.id, user_id=target_user.id)
+                        .limit(1)
                     ).first()
                     if entry:
                         f["id"] = entry.id
@@ -262,11 +275,11 @@ class UserSchema(BaseSchema):
 
                 # Extremely dirty hack to prevent deleting previously provided data.
                 # This needs a better soln.
-                entries = (
-                    UserFieldEntries.query.options(load_only(UserFieldEntries.id))
+                entries = db.session.scalars(
+                    select(UserFieldEntries)
+                    .options(load_only(UserFieldEntries.id))
                     .filter_by(user_id=target_user.id)
-                    .all()
-                )
+                ).all()
                 for entry in entries:
                     if entry.id not in provided_ids:
                         fields.append({"id": entry.id})
@@ -279,11 +292,13 @@ class UserSchema(BaseSchema):
                 value = f.get("value")
 
                 # # Check that we have an existing field for this. May be unnecessary b/c the foriegn key should enforce
-                field = UserFields.query.filter_by(id=field_id).first_or_404()
+                field = db.first_or_404(select(UserFields).filter_by(id=field_id))
 
                 # Get the existing field entry if one exists
-                entry = UserFieldEntries.query.filter_by(
-                    field_id=field.id, user_id=current_user.id
+                entry = db.session.scalars(
+                    select(UserFieldEntries)
+                    .filter_by(field_id=field.id, user_id=current_user.id)
+                    .limit(1)
                 ).first()
 
                 if field.required is True:
@@ -306,11 +321,11 @@ class UserSchema(BaseSchema):
 
             # Extremely dirty hack to prevent deleting previously provided data.
             # This needs a better soln.
-            entries = (
-                UserFieldEntries.query.options(load_only(UserFieldEntries.id))
+            entries = db.session.scalars(
+                select(UserFieldEntries)
+                .options(load_only(UserFieldEntries.id))
                 .filter_by(user_id=current_user.id)
-                .all()
-            )
+            ).all()
             for entry in entries:
                 if entry.id not in provided_ids:
                     fields.append({"id": entry.id})
@@ -328,7 +343,7 @@ class UserSchema(BaseSchema):
         """
         # Gather all possible fields
         removed_field_ids = []
-        fields = UserFields.query.all()
+        fields = db.session.scalars(select(UserFields)).all()
 
         if isinstance(self.view, string_types) is False or self.view not in self.views:
             # TODO: CTFd 4.0 Passing a list of fields to UserSchema as the view will be removed

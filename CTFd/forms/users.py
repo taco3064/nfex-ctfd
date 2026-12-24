@@ -1,4 +1,5 @@
 from flask_babel import lazy_gettext as _l
+from sqlalchemy import select
 from wtforms import (
     BooleanField,
     EmailField,
@@ -13,7 +14,7 @@ from CTFd.constants.config import Configs
 from CTFd.constants.languages import SELECT_LANGUAGE_LIST
 from CTFd.forms import BaseForm
 from CTFd.forms.fields import SubmitField
-from CTFd.models import Brackets, UserFieldEntries, UserFields
+from CTFd.models import Brackets, UserFieldEntries, UserFields, db
 from CTFd.utils.countries import SELECT_COUNTRIES_LIST
 
 
@@ -33,12 +34,14 @@ def build_custom_user_fields(
         field_entries_kwargs = {}
 
     fields = []
-    new_fields = UserFields.query.filter_by(**fields_kwargs).all()
+    new_fields = db.session.scalars(select(UserFields).filter_by(**fields_kwargs)).all()
     user_fields = {}
 
     # Only include preexisting values if asked
     if include_entries is True:
-        for f in UserFieldEntries.query.filter_by(**field_entries_kwargs).all():
+        for f in db.session.scalars(
+            select(UserFieldEntries).filter_by(**field_entries_kwargs)
+        ).all():
             user_fields[f.field_id] = f.value
 
     for field in new_fields:
@@ -70,7 +73,7 @@ def attach_custom_user_fields(form_cls, **kwargs):
 
     https://wtforms.readthedocs.io/en/stable/specific_problems/#dynamic-form-composition
     """
-    new_fields = UserFields.query.filter_by(**kwargs).all()
+    new_fields = db.session.scalars(select(UserFields).filter_by(**kwargs)).all()
     for field in new_fields:
         validators = []
         if field.required:
@@ -129,7 +132,7 @@ def build_user_bracket_field(form_cls, value=None):
 
 
 def attach_user_bracket_field(form_cls):
-    brackets = Brackets.query.filter_by(type="users").all()
+    brackets = db.session.scalars(select(Brackets).filter_by(type="users")).all()
     if brackets:
         choices = [SelectChoice("", "")] + [
             SelectChoice(bracket.id, f"{bracket.name} - {bracket.description}")

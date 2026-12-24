@@ -1,4 +1,5 @@
 from flask import current_app
+from sqlalchemy import select
 
 from CTFd.cache import cache
 from CTFd.models import Pages, db
@@ -59,8 +60,10 @@ def build_markdown(md, sanitize=False):
 
 @cache.memoize()
 def get_pages():
-    db_pages = Pages.query.filter(
-        Pages.route != "index", Pages.draft.isnot(True), Pages.hidden.isnot(True)
+    db_pages = db.session.scalars(
+        select(Pages).where(
+            Pages.route != "index", Pages.draft.isnot(True), Pages.hidden.isnot(True)
+        )
     ).all()
     return db_pages
 

@@ -2,6 +2,7 @@ import datetime
 from collections import namedtuple
 
 from sqlalchemy import func as sa_func
+from sqlalchemy import select
 from sqlalchemy.sql import and_, false, or_, true
 
 from CTFd.cache import cache
@@ -38,10 +39,10 @@ Rating = namedtuple("Rating", ["up", "down", "count"])
 @cache.memoize(timeout=60)
 def get_all_challenges(admin=False, field=None, q=None, **query_args):
     filters = build_model_filters(model=Challenges, query=q, field=field)
-    chal_q = Challenges.query
+    chal_q = select(Challenges)
     # Admins can see hidden and locked challenges in the admin view
     if admin is False:
-        chal_q = chal_q.filter(
+        chal_q = chal_q.where(
             and_(Challenges.state != "hidden", Challenges.state != "locked"),
             or_(
                 Challenges.scheduled_at.is_(None),
@@ -50,7 +51,7 @@ def get_all_challenges(admin=False, field=None, q=None, **query_args):
         )
     chal_q = (
         chal_q.filter_by(**query_args)
-        .filter(*filters)
+        .where(*filters)
         .order_by(
             (
                 Challenges.position == 0
@@ -64,7 +65,7 @@ def get_all_challenges(admin=False, field=None, q=None, **query_args):
     module_schema = ModuleSchema(view="user", many=True)
 
     results = []
-    for c in chal_q:
+    for c in db.session.scalars(chal_q).all():
         ct = Challenge(
             id=c.id,
             type=c.type,
@@ -88,9 +89,9 @@ def get_solves_for_challenge_id(challenge_id, freeze=False):
     # query for the attribute directly and it's unknown what the
     # affects of changing the relationship lazy attribute would be
     solves = (
-        Solves.query.add_columns(Model.name.label("account_name"))
+        select(Solves, Model.name.label("account_name"))
         .join(Model, Solves.account_id == Model.id)
-        .filter(
+        .where(
             Solves.challenge_id == challenge_id,
             Model.banned == False,
             Model.hidden == False,
@@ -101,10 +102,10 @@ def get_solves_for_challenge_id(challenge_id, freeze=False):
         freeze_time = get_config("freeze")
         if freeze_time:
             dt = datetime.datetime.utcfromtimestamp(freeze_time)
-            solves = solves.filter(Solves.date < dt)
+            solves = solves.where(Solves.date < dt)
     results = []
 
-    for solve in solves:
+    for solve in db.session.execute(solves).all():
         # Separate out the account name and the Solve object from the SQLAlchemy tuple
         solve, account_name = solve
         results.append(
@@ -120,29 +121,27 @@ def get_solves_for_challenge_id(challenge_id, freeze=False):
 
 @cache.memoize(timeout=60)
 def get_submissions_for_user_id_for_challenge_id(user_id, challenge_id):
-    user = Users.query.filter_by(id=user_id).first()
-    submissions = (
-        Submissions.query.join(Users)
-        .filter(
+    user = db.session.scalars(select(Users).filter_by(id=user_id).limit(1)).first()
+    submissions = db.session.scalars(
+        select(Submissions)
+        .join(Users)
+        .where(
             Submissions.challenge_id == challenge_id,
             Submissions.account_id == user.account_id,
         )
         .order_by(Submissions.date.desc())
-    )
+    ).all()
     response = SubmissionSchema(view="self", many=True).dump(submissions)
     return response
 
 
 @cache.memoize(timeout=60)
 def get_solve_ids_for_user_id(user_id):
-    user = Users.query.filter_by(id=user_id).first()
-    solve_ids = (
-        Solves.query.with_entities(Solves.challenge_id)
-        .filter(Solves.account_id == user.account_id)
-        .all()
-    )
-    solve_ids = {value for (value,) in solve_ids}
-    return solve_ids
+    user = db.session.scalars(select(Users).filter_by(id=user_id).limit(1)).first()
+    solve_ids = db.session.scalars(
+        select(Solves.challenge_id).where(Solves.account_id == user.account_id)
+    ).all()
+    return set(solve_ids)
 
 
 @cache.memoize(timeout=60)
@@ -162,24 +161,26 @@ def get_solve_counts_for_challenges(challenge_id=None, admin=False):
         AccountModel.hidden == false(),
     )
     solves_q = (
-        db.session.query(
+        select(
             Solves.challenge_id,
             sa_func.count(Solves.challenge_id),
         )
         .join(AccountModel)
-        .filter(*challenge_id_filter, freeze_cond, exclude_solves_cond)
+        .where(*challenge_id_filter, freeze_cond, exclude_solves_cond)
         .group_by(Solves.challenge_id)
     )
 
     solve_counts = {}
-    for chal_id, solve_count in solves_q:
+    for chal_id, solve_count in db.session.execute(solves_q).all():
         solve_counts[chal_id] = solve_count
     return solve_counts
 
 
 @cache.memoize(timeout=60)
 def get_rating_average_for_challenge_id(challenge_id):
-    ratings = Ratings.query.filter_by(challenge_id=challenge_id).all()
+    ratings = db.session.scalars(
+        select(Ratings).filter_by(challenge_id=challenge_id)
+    ).all()
 
     if ratings:
         # Sum upvotes and downvotes

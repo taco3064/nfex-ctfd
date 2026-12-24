@@ -4,6 +4,7 @@ import os
 import sys
 
 from flask import abort, redirect, render_template, request, session, url_for
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError, InvalidRequestError
 from werkzeug.middleware.dispatcher import DispatcherMiddleware
 
@@ -275,11 +276,13 @@ def init_request_processors(app):
                 # Some database collations (e.g. MySQL's utf8mb4_unicode_ci) match user agents
                 # differing in case/accents/trailing spaces so pick the exact match in Python
                 # to stay consistent with the recent tracking cache
-                tracks = Tracking.query.filter_by(
-                    type=None,
-                    ip=ip,
-                    user_agent=user_agent,
-                    user_id=session["id"],
+                tracks = db.session.scalars(
+                    select(Tracking).filter_by(
+                        type=None,
+                        ip=ip,
+                        user_agent=user_agent,
+                        user_id=session["id"],
+                    )
                 ).all()
                 track = next((t for t in tracks if t.user_agent == user_agent), None)
 
