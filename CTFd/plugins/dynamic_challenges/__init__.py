@@ -7,6 +7,7 @@ from CTFd.exceptions.challenges import (
 from CTFd.models import Challenges, db
 from CTFd.plugins import register_plugin_assets_directory
 from CTFd.plugins.challenges import CHALLENGE_CLASSES, BaseChallenge
+from CTFd.plugins.challenges.integers import booleans_to_integers
 from CTFd.plugins.dynamic_challenges.decay import DECAY_FUNCTIONS, logarithmic
 from CTFd.plugins.migrations import upgrade
 from CTFd.utils.dates import parse_iso_datetime
@@ -126,6 +127,7 @@ class DynamicValueChallenge(BaseChallenge):
         :return:
         """
         data = dict(request.form or request.get_json() or {})
+        data = booleans_to_integers(data)
         if "scheduled_at" in data:
             try:
                 data["scheduled_at"] = parse_iso_datetime(data["scheduled_at"])
