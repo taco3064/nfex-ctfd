@@ -9,6 +9,9 @@ The expected shapes are written by hand. They are the recorded contract and are
 changed only when the contract is meant to change.
 """
 
+from unittest.mock import patch
+
+from CTFd.plugins.challenges import CHALLENGE_CLASSES
 from CTFd.utils import set_config
 from tests.api.v1.contract.shapes import create_contract_ctfd, normalized, shape
 from tests.helpers import destroy_ctfd, gen_challenge, gen_solution, gen_solve
@@ -853,7 +856,12 @@ def field_names(value):
 
 def assert_answers(user_mode):
     app, ids, clients = create_contract_ctfd(user_mode)
-    with app.app_context():
+    # The challenge types live in a dict shared by the whole process, and loading
+    # plugins in an earlier test adds to it. These apps load no plugins.
+    standard_only = patch.dict(
+        CHALLENGE_CLASSES, {"standard": CHALLENGE_CLASSES["standard"]}, clear=True
+    )
+    with app.app_context(), standard_only:
         # One comparison, so that a run shows every endpoint that changed
         expected, actual = get_answers(ids, clients, answers(user_mode == "teams"))
         assert actual == expected
