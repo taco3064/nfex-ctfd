@@ -33,13 +33,18 @@ def fill(values, **changes):
     return values
 
 
+def holds(key, value):
+    stored = get_config(key)
+    if isinstance(value, bool):
+        # Databases store a boolean differently, so only its truth counts.
+        # A setting that was never stored is not a stored False.
+        return stored is not None and bool(stored) is value
+    return stored == value
+
+
 def check_config(expected):
     for key, value in expected.items():
-        if isinstance(value, bool):
-            # Databases store a boolean differently, so only its truth counts
-            assert bool(get_config(key)) is value, key
-        else:
-            assert get_config(key) == value, key
+        assert holds(key, value), (key, get_config(key))
 
 
 def run_setup(changes, expected, radio_mode=None):
@@ -341,18 +346,19 @@ def test_admin_configuration_stores_each_form():
             for field, changes in CONFIG_FORMS:
                 form = load_form(client, "/admin/config", field)
                 assert set(changes) <= set(named(form)), field
+                expected = {
+                    key: int(value)
+                    if isinstance(value, str) and value.isdigit()
+                    else value
+                    for key, value in changes.items()
+                }
+                # A value that is already stored would hide a submit that drops it
+                assert not [k for k, v in expected.items() if holds(k, v)], field
                 values = {**config_values(form), **changes}
                 r = client.patch("/api/v1/configs", json=values)
                 assert r.status_code == 200, (field, r.get_json())
 
-                check_config(
-                    {
-                        key: int(value)
-                        if isinstance(value, str) and value.isdigit()
-                        else value
-                        for key, value in changes.items()
-                    }
-                )
+                check_config(expected)
                 reloaded = config_values(load_form(client, "/admin/config", field))
                 # The page never shows a stored mail username or password
                 shown = {
