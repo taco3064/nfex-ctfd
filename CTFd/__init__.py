@@ -4,7 +4,6 @@ import sys
 import time
 import types
 import weakref
-from distutils.version import StrictVersion
 
 import jinja2
 from flask import Flask, Request
@@ -32,6 +31,7 @@ from CTFd.utils.migrations import create_database, migrations, stamp_latest_revi
 from CTFd.utils.sessions import CachingSessionInterface
 from CTFd.utils.updates import update_check
 from CTFd.utils.user import get_locale
+from CTFd.utils.versions import parse_version
 
 __version__ = "3.8.9"
 __channel__ = "oss"
@@ -294,7 +294,7 @@ def create_app(config="CTFd.config.Config"):
         version = utils.get_config("ctf_version")
 
         # Upgrading from an older version of CTFd
-        if version and (StrictVersion(version) < StrictVersion(__version__)):
+        if version and (parse_version(version) < parse_version(__version__)):
             if confirm_upgrade():
                 run_upgrade()
             else:
