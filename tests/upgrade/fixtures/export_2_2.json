@@ -1,0 +1,70 @@
+{
+  "db/alembic_version.json": [
+    {"version_num": "080d29b15cd3"}
+  ],
+  "db/config.json": [
+    {"id": 1, "key": "ctf_name", "value": "Fixture CTF"},
+    {"id": 2, "key": "ctf_description", "value": "An invented competition"},
+    {"id": 3, "key": "user_mode", "value": "users"},
+    {"id": 4, "key": "setup", "value": "1"},
+    {"id": 5, "key": "ctf_version", "value": "2.2.0"},
+    {"id": 6, "key": "ctf_theme", "value": "core-beta"},
+    {"id": 7, "key": "challenge_visibility", "value": "private"},
+    {"id": 8, "key": "account_visibility", "value": "public"},
+    {"id": 9, "key": "score_visibility", "value": "public"},
+    {"id": 10, "key": "registration_visibility", "value": "public"},
+    {"id": 11, "key": "css", "value": "body { color: teal; }"}
+  ],
+  "db/teams.json": [
+    {"id": 1, "oauth_id": null, "name": "Fixture Team", "email": "team@fixture.example", "password": "$bcrypt-sha256$2b,12$T3v3DI0x9qT0A0TauMh7Tu$nOixIIdPZwbDIAVI1n3ZyhykPE4I/4S", "secret": null, "website": null, "affiliation": null, "country": null, "hidden": false, "banned": false, "captain_id": 2, "created": "2019-11-05T09:00:00"}
+  ],
+  "db/users.json": [
+    {"id": 1, "oauth_id": null, "name": "admin", "password": "$bcrypt-sha256$2b,12$Ed9rIERd.6NfrJZK7ZuDVO$DgB0FZM6Va8OdlVXamudh0SEXOsYZSK", "email": "admin@fixture.example", "type": "admin", "secret": null, "website": null, "affiliation": "Fixture School", "country": "SE", "hidden": true, "banned": false, "verified": true, "team_id": null, "created": "2019-11-05T09:00:00"},
+    {"id": 2, "oauth_id": null, "name": "Zoë Ångström", "password": "$bcrypt-sha256$2b,12$ON9H7VxSx2G560AZoKU/5O$5pXOOiIp.RoP5X4FFsnlQJ5TO3JYUS.", "email": "zoe@fixture.example", "type": "user", "secret": null, "website": null, "affiliation": "Fixture School", "country": "SE", "hidden": false, "banned": false, "verified": true, "team_id": 1, "created": "2019-11-05T09:05:00.123456"},
+    {"id": 3, "oauth_id": null, "name": "marlow", "password": "$bcrypt-sha256$2b,12$hkkrpbNREY7KiS9OtDE/6e$N6N122Gq0djlHrqCo4KES78m8jDtf3S", "email": "marlow@fixture.example", "type": "user", "secret": null, "website": null, "affiliation": "Fixture School", "country": "SE", "hidden": false, "banned": false, "verified": true, "team_id": 1, "created": "2019-11-05T09:06:00"}
+  ],
+  "db/challenges.json": [
+    {"id": 1, "name": "Warm up", "description": "Description of Warm up", "max_attempts": 0, "value": 100, "category": "misc", "type": "standard", "state": "visible", "requirements": null},
+    {"id": 2, "name": "Decaying", "description": "Description of Decaying", "max_attempts": 0, "value": 500, "category": "misc", "type": "dynamic", "state": "visible", "requirements": {"prerequisites": [1]}},
+    {"id": 3, "name": "Fresh", "description": "Description of Fresh", "max_attempts": 0, "value": 50, "category": "misc", "type": "standard", "state": "visible", "requirements": null}
+  ],
+  "db/dynamic_challenge.json": [
+    {"id": 2, "initial": 500, "minimum": 100, "decay": 20}
+  ],
+  "db/flags.json": [
+    {"id": 1, "challenge_id": 1, "type": "static", "content": "flag{fixture-warmup}", "data": ""},
+    {"id": 2, "challenge_id": 2, "type": "static", "content": "flag{fixture-decay}", "data": ""},
+    {"id": 3, "challenge_id": 3, "type": "static", "content": "flag{fixture-fresh}", "data": ""}
+  ],
+  "db/hints.json": [
+    {"id": 1, "type": "standard", "challenge_id": 1, "content": "Read it again", "cost": 0, "requirements": {"prerequisites": []}}
+  ],
+  "db/tags.json": [
+    {"id": 1, "challenge_id": 1, "value": "intro"}
+  ],
+  "db/pages.json": [
+    {"id": 1, "title": "Rules", "route": "rules", "content": "# Rules\n\nBe kind.\n\n![logo](/themes/core-beta/static/img/logo.png)", "draft": false, "hidden": false, "auth_required": false}
+  ],
+  "db/files.json": [
+    {"id": 1, "type": "challenge", "location": "0123456789abcdef/notes.txt", "challenge_id": 1, "page_id": null}
+  ],
+  "db/submissions.json": [
+    {"id": 1, "challenge_id": 1, "user_id": 2, "team_id": 1, "ip": "10.0.0.5", "provided": "flag{fixture-warmup}", "type": "correct", "date": "2019-11-05T10:00:00"},
+    {"id": 2, "challenge_id": 2, "user_id": 2, "team_id": 1, "ip": "10.0.0.5", "provided": "flag{fixture-decay}", "type": "correct", "date": "2019-11-05T10:30:00.123456"},
+    {"id": 3, "challenge_id": 1, "user_id": 3, "team_id": 1, "ip": "10.0.0.5", "provided": "flag{wrong}", "type": "incorrect", "date": "2019-11-05T10:45:00"}
+  ],
+  "db/solves.json": [
+    {"id": 1, "challenge_id": 1, "user_id": 2, "team_id": 1},
+    {"id": 2, "challenge_id": 2, "user_id": 2, "team_id": 1}
+  ],
+  "db/awards.json": [
+    {"id": 1, "user_id": 3, "team_id": 1, "type": "standard", "name": "First blood", "description": "Invented award", "date": "2019-11-05T11:00:00", "value": 25, "category": "bonus", "icon": "star", "requirements": null}
+  ],
+  "db/tokens.json": [
+    {"id": 1, "type": "user", "user_id": 2, "created": "2019-11-05T09:10:00", "expiration": "2099-01-01T00:00:00", "value": "ctfd_0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f"}
+  ],
+  "db/tracking.json": [
+    {"id": 1, "type": null, "ip": "10.0.0.5", "user_id": 2, "date": "2019-11-05T09:20:00"}
+  ],
+  "uploads/0123456789abcdef/notes.txt": "Invented notes for the warm up.\n"
+}
