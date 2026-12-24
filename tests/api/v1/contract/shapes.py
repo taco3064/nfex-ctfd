@@ -18,6 +18,7 @@ from CTFd.cache import (
     clear_standings,
 )
 from CTFd.models import (
+    Brackets,
     Notifications,
     TeamFieldEntries,
     Tracking,
@@ -119,7 +120,7 @@ def _fill(app, user_mode):
     ids = {}
 
     gen_bracket(app.db, type=user_mode)
-    bracket_id = app.db.session.execute("SELECT id FROM brackets").scalar()
+    bracket_id = Brackets.query.one().id
     ids["bracket"] = bracket_id
     profile = {
         "website": "https://example.com",
