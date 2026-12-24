@@ -1,6 +1,13 @@
 from flask_babel import lazy_gettext as _l
-from wtforms import BooleanField, PasswordField, SelectField, StringField
-from wtforms.fields.html5 import EmailField, URLField
+from wtforms import (
+    BooleanField,
+    EmailField,
+    PasswordField,
+    SelectChoice,
+    SelectField,
+    StringField,
+    URLField,
+)
 from wtforms.validators import InputRequired
 
 from CTFd.forms import BaseForm
@@ -23,8 +30,8 @@ def build_team_bracket_field(form_cls, value=None):
 def attach_team_bracket_field(form_cls):
     brackets = Brackets.query.filter_by(type="teams").all()
     if brackets:
-        choices = [("", "")] + [
-            (bracket.id, f"{bracket.name} - {bracket.description}")
+        choices = [SelectChoice("", "")] + [
+            SelectChoice(bracket.id, f"{bracket.name} - {bracket.description}")
             for bracket in brackets
         ]
         select_field = SelectField(
@@ -148,7 +155,9 @@ def TeamSettingsForm(*args, **kwargs):
         )
         country = SelectField(
             _l("Country"),
-            choices=SELECT_COUNTRIES_LIST,
+            choices=[
+                SelectChoice(value, label) for value, label in SELECT_COUNTRIES_LIST
+            ],
             description=_l("Your team's country publicly shown to other competitors"),
         )
         submit = SubmitField(_l("Submit"))
@@ -198,10 +207,10 @@ class TeamSearchForm(BaseForm):
     field = SelectField(
         "Search Field",
         choices=[
-            ("name", "Name"),
-            ("id", "ID"),
-            ("affiliation", "Affiliation"),
-            ("website", "Website"),
+            SelectChoice("name", "Name"),
+            SelectChoice("id", "ID"),
+            SelectChoice("affiliation", "Affiliation"),
+            SelectChoice("website", "Website"),
         ],
         default="name",
         validators=[InputRequired()],
@@ -214,9 +223,9 @@ class PublicTeamSearchForm(BaseForm):
     field = SelectField(
         _l("Search Field"),
         choices=[
-            ("name", _l("Name")),
-            ("affiliation", _l("Affiliation")),
-            ("website", _l("Website")),
+            SelectChoice("name", _l("Name")),
+            SelectChoice("affiliation", _l("Affiliation")),
+            SelectChoice("website", _l("Website")),
         ],
         default="name",
         validators=[InputRequired()],
@@ -231,7 +240,10 @@ class TeamBaseForm(BaseForm):
     password = PasswordField(_l("Password"))
     website = URLField(_l("Website"))
     affiliation = StringField(_l("Affiliation"))
-    country = SelectField(_l("Country"), choices=SELECT_COUNTRIES_LIST)
+    country = SelectField(
+        _l("Country"),
+        choices=[SelectChoice(value, label) for value, label in SELECT_COUNTRIES_LIST],
+    )
     hidden = BooleanField(_l("Hidden"))
     banned = BooleanField(_l("Banned"))
     submit = SubmitField(_l("Submit"))

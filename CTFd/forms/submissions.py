@@ -1,4 +1,4 @@
-from wtforms import SelectField, StringField
+from wtforms import SelectChoice, SelectField, StringField
 from wtforms.validators import InputRequired
 
 from CTFd.forms import BaseForm
@@ -9,11 +9,11 @@ class SubmissionSearchForm(BaseForm):
     field = SelectField(
         "Search Field",
         choices=[
-            ("provided", "Provided"),
-            ("id", "ID"),
-            ("account_id", "Account ID"),
-            ("challenge_id", "Challenge ID"),
-            ("challenge_name", "Challenge Name"),
+            SelectChoice("provided", "Provided"),
+            SelectChoice("id", "ID"),
+            SelectChoice("account_id", "Account ID"),
+            SelectChoice("challenge_id", "Challenge ID"),
+            SelectChoice("challenge_name", "Challenge Name"),
         ],
         default="provided",
         validators=[InputRequired()],

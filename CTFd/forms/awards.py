@@ -1,5 +1,4 @@
-from wtforms import RadioField, StringField, TextAreaField
-from wtforms.fields.html5 import IntegerField
+from wtforms import IntegerField, RadioField, SelectChoice, StringField, TextAreaField
 
 from CTFd.forms import BaseForm
 from CTFd.forms.fields import SubmitField
@@ -14,17 +13,17 @@ class AwardCreationForm(BaseForm):
     icon = RadioField(
         "Icon",
         choices=[
-            ("", "None"),
-            ("shield", "Shield"),
-            ("bug", "Bug"),
-            ("crown", "Crown"),
-            ("crosshairs", "Crosshairs"),
-            ("ban", "Ban"),
-            ("lightning", "Lightning"),
-            ("skull", "Skull"),
-            ("brain", "Brain"),
-            ("code", "Code"),
-            ("cowboy", "Cowboy"),
-            ("angry", "Angry"),
+            SelectChoice("", "None"),
+            SelectChoice("shield", "Shield"),
+            SelectChoice("bug", "Bug"),
+            SelectChoice("crown", "Crown"),
+            SelectChoice("crosshairs", "Crosshairs"),
+            SelectChoice("ban", "Ban"),
+            SelectChoice("lightning", "Lightning"),
+            SelectChoice("skull", "Skull"),
+            SelectChoice("brain", "Brain"),
+            SelectChoice("code", "Code"),
+            SelectChoice("cowboy", "Cowboy"),
+            SelectChoice("angry", "Angry"),
         ],
     )

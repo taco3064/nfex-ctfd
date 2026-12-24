@@ -204,7 +204,7 @@ werkzeug==2.2.3
     #   ctfd
     #   flask
     #   flask-restx
-wtforms==2.3.3
+wtforms==3.3.2
     # via ctfd
 zope-event==5.1.1
     # via gevent
