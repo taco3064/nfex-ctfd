@@ -25,6 +25,7 @@ from CTFd.models import (
 )
 from CTFd.plugins import register_plugin_assets_directory
 from CTFd.plugins.challenges.decay import DECAY_FUNCTIONS, logarithmic
+from CTFd.plugins.challenges.integers import booleans_to_integers
 from CTFd.plugins.challenges.logic import (
     challenge_attempt_all,
     challenge_attempt_any,
@@ -72,6 +73,7 @@ class BaseChallenge(object):
         :return:
         """
         data = dict(request.form or request.get_json() or {})
+        data = booleans_to_integers(data)
         if "scheduled_at" in data:
             try:
                 data["scheduled_at"] = parse_iso_datetime(data["scheduled_at"])
@@ -151,6 +153,7 @@ class BaseChallenge(object):
         :return:
         """
         data = dict(request.form or request.get_json() or {})
+        data = booleans_to_integers(data)
         if "scheduled_at" in data:
             try:
                 data["scheduled_at"] = parse_iso_datetime(data["scheduled_at"])
