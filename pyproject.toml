@@ -15,7 +15,7 @@ dependencies = [
     "SQLAlchemy==1.4.54",
     "SQLAlchemy-Utils==0.42.1",
     "passlib==1.9.6",
-    "bcrypt==4.0.1",
+    "bcrypt==5.1.0",
     "requests==2.34.2",
     "PyMySQL[rsa]==1.2.4",
     "gunicorn[gevent]==27.0.1",

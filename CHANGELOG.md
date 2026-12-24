@@ -65,6 +65,13 @@ These names are gone, most of them ones that passlib had marked as deprecated, m
 - The `supported_by_fastpbkdf2` and `supported_by_hashlib_pbkdf2` properties of the digest information that `passlib.crypto.digest.lookup_hash()` returns: there is no replacement; remove them.
 - `passlib.tests`, the helpers for Python 2 in `passlib.utils` and `passlib.utils.compat`, and `passlib.utils.JYTHON`.
 
+**Plugins that use bcrypt directly**
+
+bcrypt is now 5.1.0. Passwords of CTFd accounts and teams are not affected, and neither are plugins that use `hash_password` and `verify_password` from `CTFd.utils.crypto`.
+
+- `bcrypt.hashpw()` and `bcrypt.checkpw()` now raise `ValueError` for a password longer than 72 bytes instead of ignoring the rest. The same applies to `passlib.hash.bcrypt` and to a `CryptContext` that uses it. To keep accepting hashes you already stored, pass `password.encode()[:72]` when you hash and when you verify. For new hashes, use `hash_password` and `verify_password` from `CTFd.utils.crypto`, which use the whole password.
+- `bcrypt.__about__` is gone; use `bcrypt.__version__`.
+
 **API**
 
 - Some input that was refused is now accepted: booleans such as `"yes"`, `"on"`, `"no"` and `"off"`, times such as `2017-01-02` or `20170102T030405`, and websites with a non-ASCII host name or an extra `:` in the login part
