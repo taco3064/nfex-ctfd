@@ -294,6 +294,36 @@ def test_trusted_hosts():
             assert r.status_code == 400, host
 
 
+def test_trusted_hosts_behind_a_reverse_proxy_under_a_subdirectory():
+    class ProxiedHostsConfig(TestingConfig):
+        SERVER_NAME = None
+        APPLICATION_ROOT = "/ctf"
+        REVERSE_PROXY = True
+        # localhost is what the setup helper sends
+        TRUSTED_HOSTS = ["localhost", "ctf.example.com"]
+
+    with ctfd_app(config=ProxiedHostsConfig, application_root="/ctf") as app:
+        # The raw Werkzeug client sends paths as written, without adding /ctf
+        client = Client(app, use_cookies=False)
+
+        def login_page(headers):
+            environ = {"REMOTE_ADDR": "127.0.0.1"}
+            return client.get("/ctf/login", headers=headers, environ_base=environ)
+
+        assert login_page({"Host": "ctf.example.com"}).status_code == 200
+        forwarded = {"Host": "localhost", "X-Forwarded-Host": "ctf.example.com"}
+        assert login_page(forwarded).status_code == 200
+
+        # A refused host is raised by the test client or answered with 400
+        forwarded = {"Host": "ctf.example.com", "X-Forwarded-Host": "evil.com"}
+        try:
+            r = login_page(forwarded)
+        except SecurityError:
+            pass
+        else:
+            assert r.status_code == 400
+
+
 def test_theme_files_are_cached():
     # Theme files are served before setup, so no setup is needed
     with ctfd_app(setup=False) as app:
