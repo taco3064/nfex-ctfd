@@ -1,8 +1,9 @@
 from flask import render_template, request, url_for
+from sqlalchemy import select
 from sqlalchemy.sql import not_
 
 from CTFd.admin import admin
-from CTFd.models import Challenges, Tracking, Users
+from CTFd.models import Challenges, Tracking, Users, db
 from CTFd.utils import get_config
 from CTFd.utils.decorators import admins_only
 from CTFd.utils.modes import TEAMS_MODE
@@ -23,17 +24,21 @@ def users_listing():
             filters.append(getattr(Users, field).like("%{}%".format(q)))
 
     if q and field == "ip":
-        users = (
-            Users.query.join(Tracking, Users.id == Tracking.user_id)
-            .filter(Tracking.ip.like("%{}%".format(q)))
-            .order_by(Users.id.asc())
-            .paginate(page=page, per_page=50, error_out=False)
+        users = db.paginate(
+            select(Users)
+            .join(Tracking, Users.id == Tracking.user_id)
+            .where(Tracking.ip.like("%{}%".format(q)))
+            .order_by(Users.id.asc()),
+            page=page,
+            per_page=50,
+            error_out=False,
         )
     else:
-        users = (
-            Users.query.filter(*filters)
-            .order_by(Users.id.asc())
-            .paginate(page=page, per_page=50, error_out=False)
+        users = db.paginate(
+            select(Users).where(*filters).order_by(Users.id.asc()),
+            page=page,
+            per_page=50,
+            error_out=False,
         )
 
     args = dict(request.args)
@@ -59,7 +64,7 @@ def users_new():
 @admins_only
 def users_detail(user_id):
     # Get user object
-    user = Users.query.filter_by(id=user_id).first_or_404()
+    user = db.first_or_404(select(Users).filter_by(id=user_id))
 
     # Get the user's solves
     solves = user.get_solves(admin=True)
@@ -74,12 +79,14 @@ def users_detail(user_id):
         all_solves = user.get_solves(admin=True)
 
     solve_ids = [s.challenge_id for s in all_solves]
-    missing = Challenges.query.filter(not_(Challenges.id.in_(solve_ids))).all()
+    missing = db.session.scalars(
+        select(Challenges).where(not_(Challenges.id.in_(solve_ids)))
+    ).all()
 
     # Get IP addresses that the User has used
-    addrs = (
-        Tracking.query.filter_by(user_id=user_id).order_by(Tracking.date.desc()).all()
-    )
+    addrs = db.session.scalars(
+        select(Tracking).filter_by(user_id=user_id).order_by(Tracking.date.desc())
+    ).all()
 
     # Get Fails
     fails = user.get_fails(admin=True)

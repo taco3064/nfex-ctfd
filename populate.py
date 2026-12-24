@@ -24,6 +24,7 @@ from CTFd.models import (
     Ratings,
 )
 from faker import Faker
+from sqlalchemy import select
 
 fake = Faker()
 
@@ -223,8 +224,14 @@ if __name__ == "__main__":
             db.session.add(bracket)
 
         db.session.commit()
-        TEAM_BRACKETS = [b.id for b in Brackets.query.filter_by(type="teams").all()]
-        USER_BRACKETS = [b.id for b in Brackets.query.filter_by(type="users").all()]
+        TEAM_BRACKETS = [
+            b.id
+            for b in db.session.scalars(select(Brackets).filter_by(type="teams")).all()
+        ]
+        USER_BRACKETS = [
+            b.id
+            for b in db.session.scalars(select(Brackets).filter_by(type="users")).all()
+        ]
 
         # Generating Teams
         print("GENERATING TEAMS")
@@ -290,14 +297,11 @@ if __name__ == "__main__":
         if mode == "teams":
             # Assign Team Captains
             print("GENERATING TEAM CAPTAINS")
-            teams = Teams.query.all()
+            teams = db.session.scalars(select(Teams)).unique().all()
             for team in teams:
-                captain = (
-                    Users.query.filter_by(team_id=team.id)
-                    .order_by(Users.id)
-                    .limit(1)
-                    .first()
-                )
+                captain = db.session.scalars(
+                    select(Users).filter_by(team_id=team.id).order_by(Users.id).limit(1)
+                ).first()
                 if captain:
                     team.captain_id = captain.id
             db.session.commit()
@@ -307,7 +311,9 @@ if __name__ == "__main__":
         base_time = datetime.datetime.utcnow() + datetime.timedelta(minutes=-12000)
 
         for user_id in range(1, USER_AMOUNT + 1):
-            user = Users.query.filter_by(id=user_id).first()
+            user = db.session.scalars(
+                select(Users).filter_by(id=user_id).limit(1)
+            ).first()
             if user:
                 # Each user opens/views some random challenges (60-100% of challenges)
                 num_challenges_to_open = random.randint(
@@ -349,7 +355,9 @@ if __name__ == "__main__":
                     chalid = random.randint(1, CHAL_AMOUNT)
                     if chalid not in used:
                         used.append(chalid)
-                        user = Users.query.filter_by(id=x + 1).first()
+                        user = db.session.scalars(
+                            select(Users).filter_by(id=x + 1).limit(1)
+                        ).first()
                         solve = Solves(
                             user_id=user.id,
                             team_id=user.team_id,
@@ -375,7 +383,9 @@ if __name__ == "__main__":
                 base_time = datetime.datetime.utcnow() + datetime.timedelta(
                     minutes=-10000
                 )
-                team = Teams.query.filter_by(id=x).first()
+                team = db.session.scalars(
+                    select(Teams).filter_by(id=x).limit(1)
+                ).first()
                 members_ids = [member.id for member in team.members]
                 for y in range(random.randint(1, CHAL_AMOUNT)):
                     chalid = random.randint(1, CHAL_AMOUNT)
@@ -408,7 +418,9 @@ if __name__ == "__main__":
         for x in range(USER_AMOUNT):
             base_time = datetime.datetime.utcnow() + datetime.timedelta(minutes=-10000)
             for _ in range(random.randint(0, AWARDS_AMOUNT)):
-                user = Users.query.filter_by(id=x + 1).first()
+                user = db.session.scalars(
+                    select(Users).filter_by(id=x + 1).limit(1)
+                ).first()
                 award = Awards(
                     user_id=user.id,
                     team_id=user.team_id,
@@ -436,7 +448,9 @@ if __name__ == "__main__":
                 chalid = random.randint(1, CHAL_AMOUNT)
                 if chalid not in used:
                     used.append(chalid)
-                    user = Users.query.filter_by(id=x + 1).first()
+                    user = db.session.scalars(
+                        select(Users).filter_by(id=x + 1).limit(1)
+                    ).first()
                     wrong = Fails(
                         user_id=user.id,
                         team_id=user.team_id,
@@ -459,14 +473,18 @@ if __name__ == "__main__":
 
         # Generating Ratings and Reviews for Solved Challenges
         print("GENERATING RATINGS AND REVIEWS")
-        solves = Solves.query.all()
+        solves = db.session.scalars(select(Solves)).all()
         for solve in solves:
             # Only some users will rate challenges they solve (60% chance)
             if random.random() < 0.6:
                 try:
                     # Check if this user has already rated this challenge
-                    existing_rating = Ratings.query.filter_by(
-                        user_id=solve.user_id, challenge_id=solve.challenge_id
+                    existing_rating = db.session.scalars(
+                        select(Ratings)
+                        .filter_by(
+                            user_id=solve.user_id, challenge_id=solve.challenge_id
+                        )
+                        .limit(1)
                     ).first()
 
                     if not existing_rating:

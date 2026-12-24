@@ -56,12 +56,8 @@ def test_long_user_lists_are_paged():
                 name="player-{:03d}".format(i),
                 email="user{}@examplectf.com".format(i),
             )
-        gen_user(
-            app.db, name="player-900", email="hidden@examplectf.com", hidden=True
-        )
-        gen_user(
-            app.db, name="player-901", email="banned@examplectf.com", banned=True
-        )
+        gen_user(app.db, name="player-900", email="hidden@examplectf.com", hidden=True)
+        gen_user(app.db, name="player-901", email="banned@examplectf.com", banned=True)
 
         admin = login_as_user(app, name="admin", password="password")
         # Admins also see the hidden and the banned user

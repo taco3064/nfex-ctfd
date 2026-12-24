@@ -17,6 +17,7 @@ from flask import (
     send_file,
     url_for,
 )
+from sqlalchemy import delete, select, update
 
 admin = Blueprint("admin", __name__)
 
@@ -197,7 +198,7 @@ def config():
     # Clear the config cache so that we don't get stale values
     clear_config()
 
-    configs = Configs.query.all()
+    configs = db.session.scalars(select(Configs)).all()
     configs = {c.key: get_config(c.key) for c in configs}
 
     # Load in defaults that would normally exist on UI setup
@@ -234,39 +235,39 @@ def reset():
         data = request.form
 
         if data.get("pages"):
-            _pages = Pages.query.all()
+            _pages = db.session.scalars(select(Pages)).all()
             for p in _pages:
                 for f in p.files:
                     delete_file(file_id=f.id)
 
-            Pages.query.delete()
+            db.session.execute(delete(Pages))
 
         if data.get("notifications"):
-            Notifications.query.delete()
+            db.session.execute(delete(Notifications))
 
         if data.get("challenges"):
-            _challenges = Challenges.query.all()
+            _challenges = db.session.scalars(select(Challenges)).all()
             for c in _challenges:
                 for f in c.files:
                     delete_file(file_id=f.id)
-            Challenges.query.delete()
+            db.session.execute(delete(Challenges))
 
         if data.get("accounts"):
-            Users.query.delete()
-            Teams.query.delete()
+            db.session.execute(delete(Users))
+            db.session.execute(delete(Teams))
             require_setup = True
             logout = True
 
         if data.get("submissions"):
-            Solves.query.delete()
-            Submissions.query.delete()
-            Awards.query.delete()
-            Unlocks.query.delete()
-            Tracking.query.delete()
+            db.session.execute(delete(Solves))
+            db.session.execute(delete(Submissions))
+            db.session.execute(delete(Awards))
+            db.session.execute(delete(Unlocks))
+            db.session.execute(delete(Tracking))
 
         if data.get("user_mode") == "users":
-            db.session.query(Users).update({Users.team_id: None})
-            Teams.query.delete()
+            db.session.execute(update(Users).values({Users.team_id: None}))
+            db.session.execute(delete(Teams))
 
             clear_all_user_sessions()
             clear_all_team_sessions()

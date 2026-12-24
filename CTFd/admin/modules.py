@@ -1,7 +1,8 @@
 from flask import render_template, request
+from sqlalchemy import select
 
 from CTFd.admin import admin
-from CTFd.models import Audiences, Challenges, Modules
+from CTFd.models import Audiences, Challenges, Modules, db
 from CTFd.utils.decorators import admins_only
 
 
@@ -14,7 +15,9 @@ def modules_listing():
     if q and field and Modules.__mapper__.has_property(field):
         filters.append(getattr(Modules, field).like("%{}%".format(q)))
 
-    modules = Modules.query.filter(*filters).order_by(Modules.id.asc()).all()
+    modules = db.session.scalars(
+        select(Modules).where(*filters).order_by(Modules.id.asc())
+    ).all()
     return render_template(
         "admin/modules/modules.html", modules=modules, q=q, field=field
     )
@@ -29,12 +32,14 @@ def modules_new():
 @admin.route("/admin/modules/<int:module_id>")
 @admins_only
 def modules_detail(module_id):
-    module = Modules.query.filter_by(id=module_id).first_or_404()
+    module = db.first_or_404(select(Modules).filter_by(id=module_id))
 
-    audiences = Audiences.query.order_by(Audiences.name.asc()).all()
+    audiences = db.session.scalars(
+        select(Audiences).order_by(Audiences.name.asc())
+    ).all()
 
-    challenges = Challenges.query.order_by(
-        Challenges.category.asc(), Challenges.name.asc()
+    challenges = db.session.scalars(
+        select(Challenges).order_by(Challenges.category.asc(), Challenges.name.asc())
     ).all()
     challenges.sort(key=lambda c: c not in module.challenges)
 

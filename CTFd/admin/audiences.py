@@ -1,8 +1,9 @@
 from flask import render_template, request
+from sqlalchemy import select
 from sqlalchemy.orm import joinedload, selectinload
 
 from CTFd.admin import admin
-from CTFd.models import AudienceMembers, Audiences, Modules
+from CTFd.models import AudienceMembers, Audiences, Modules, db
 from CTFd.utils.decorators import admins_only
 
 
@@ -15,7 +16,9 @@ def audiences_listing():
     if q and field and Audiences.__mapper__.has_property(field):
         filters.append(getattr(Audiences, field).like("%{}%".format(q)))
 
-    audiences = Audiences.query.filter(*filters).order_by(Audiences.id.asc()).all()
+    audiences = db.session.scalars(
+        select(Audiences).where(*filters).order_by(Audiences.id.asc())
+    ).all()
     return render_template(
         "admin/audiences/audiences.html", audiences=audiences, q=q, field=field
     )
@@ -30,16 +33,16 @@ def audiences_new():
 @admin.route("/admin/audiences/<int:audience_id>")
 @admins_only
 def audiences_detail(audience_id):
-    audience = (
-        Audiences.query.filter_by(id=audience_id)
+    audience = db.first_or_404(
+        select(Audiences)
+        .filter_by(id=audience_id)
         .options(
             selectinload(Audiences.members).options(
                 joinedload(AudienceMembers.user), joinedload(AudienceMembers.team)
             )
         )
-        .first_or_404()
     )
-    modules = Modules.query.order_by(Modules.name.asc()).all()
+    modules = db.session.scalars(select(Modules).order_by(Modules.name.asc())).all()
     return render_template(
         "admin/audiences/audience.html",
         audience=audience,

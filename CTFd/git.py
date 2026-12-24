@@ -2,6 +2,7 @@ import datetime
 import functools
 
 from flask import Blueprint, abort, jsonify, request, session
+from sqlalchemy import select
 
 from CTFd.constants.git import Git
 from CTFd.models import UserTokens, db
@@ -47,7 +48,9 @@ def provision_ctfcli_integration(provider, provider_token, repo, user):
         raise
 
     if old_token_id:
-        old_token = UserTokens.query.filter_by(id=old_token_id).first()
+        old_token = db.session.scalars(
+            select(UserTokens).filter_by(id=old_token_id).limit(1)
+        ).first()
         if old_token:
             db.session.delete(old_token)
             db.session.commit()
@@ -96,7 +99,9 @@ def repository():
             # token so the repository CI loses access to the instance.
             token_id = get_config("git_token_id")
             if token_id:
-                token = UserTokens.query.filter_by(id=token_id).first()
+                token = db.session.scalars(
+                    select(UserTokens).filter_by(id=token_id).limit(1)
+                ).first()
                 if token:
                     db.session.delete(token)
                     db.session.commit()

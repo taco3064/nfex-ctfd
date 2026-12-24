@@ -1,7 +1,8 @@
 from flask import abort, render_template, request, url_for
+from sqlalchemy import func, select
 
 from CTFd.admin import admin
-from CTFd.models import Challenges, Flags, Solves
+from CTFd.models import Challenges, Flags, Solves, db
 from CTFd.plugins.challenges import CHALLENGE_CLASSES, get_chal_class
 from CTFd.schemas.tags import TagSchema
 from CTFd.utils.decorators import admins_only
@@ -21,9 +22,12 @@ def challenges_listing():
         if Challenges.__mapper__.has_property(field):
             filters.append(getattr(Challenges, field).like("%{}%".format(q)))
 
-    query = Challenges.query.filter(*filters).order_by(Challenges.id.asc())
-    challenges = query.all()
-    total = query.count()
+    challenges = db.session.scalars(
+        select(Challenges).where(*filters).order_by(Challenges.id.asc())
+    ).all()
+    total = db.session.scalar(
+        select(func.count()).select_from(Challenges).where(*filters)
+    )
 
     return render_template(
         "admin/challenges/challenges.html",
@@ -37,16 +41,12 @@ def challenges_listing():
 @admin.route("/admin/challenges/<int:challenge_id>")
 @admins_only
 def challenges_detail(challenge_id):
-    challenges = dict(
-        Challenges.query.with_entities(Challenges.id, Challenges.name).all()
-    )
-    challenge = Challenges.query.filter_by(id=challenge_id).first_or_404()
-    solves = (
-        Solves.query.filter_by(challenge_id=challenge.id)
-        .order_by(Solves.date.asc())
-        .all()
-    )
-    flags = Flags.query.filter_by(challenge_id=challenge.id).all()
+    challenges = dict(db.session.execute(select(Challenges.id, Challenges.name)).all())
+    challenge = db.first_or_404(select(Challenges).filter_by(id=challenge_id))
+    solves = db.session.scalars(
+        select(Solves).filter_by(challenge_id=challenge.id).order_by(Solves.date.asc())
+    ).all()
+    flags = db.session.scalars(select(Flags).filter_by(challenge_id=challenge.id)).all()
 
     try:
         challenge_class = get_chal_class(challenge.type)
@@ -77,7 +77,7 @@ def challenges_detail(challenge_id):
 @admin.route("/admin/challenges/preview/<int:challenge_id>")
 @admins_only
 def challenges_preview(challenge_id):
-    challenge = Challenges.query.filter_by(id=challenge_id).first_or_404()
+    challenge = db.first_or_404(select(Challenges).filter_by(id=challenge_id))
     chal_class = get_chal_class(challenge.type)
     user = get_current_user()
     team = get_current_team()
