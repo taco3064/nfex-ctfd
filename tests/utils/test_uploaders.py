@@ -5,14 +5,14 @@ from unittest.mock import patch
 
 import boto3
 import pytest
-from moto import mock_s3
+from moto import mock_aws
 
 from CTFd.utils.uploads import rmdir
 from CTFd.utils.uploads.uploaders import FilesystemUploader, S3Uploader
 from tests.helpers import create_ctfd, destroy_ctfd
 
 
-@mock_s3
+@mock_aws
 def test_s3_uploader():
     conn = boto3.resource("s3", region_name="test-region")
     conn.create_bucket(
@@ -39,7 +39,7 @@ def test_s3_uploader():
     destroy_ctfd(app)
 
 
-@mock_s3
+@mock_aws
 def test_s3_uploader_custom_prefix():
     conn = boto3.resource("s3", region_name="test-region")
     conn.create_bucket(
@@ -70,7 +70,7 @@ def test_s3_uploader_custom_prefix():
     destroy_ctfd(app)
 
 
-@mock_s3
+@mock_aws
 def test_s3_sync():
     conn = boto3.resource("s3", region_name="test-region")
     conn.create_bucket(
@@ -101,7 +101,7 @@ def test_s3_sync():
     destroy_ctfd(app)
 
 
-@mock_s3
+@mock_aws
 def test_s3_uploader_open_cannot_write_outside_upload_folder():
     """A key that resolves outside UPLOAD_FOLDER must not be written to disk"""
     conn = boto3.resource("s3", region_name="test-region")
@@ -134,7 +134,7 @@ def test_s3_uploader_open_cannot_write_outside_upload_folder():
     destroy_ctfd(app)
 
 
-@mock_s3
+@mock_aws
 def test_s3_sync_skips_keys_outside_upload_folder():
     """sync must not write objects whose key escapes UPLOAD_FOLDER"""
     conn = boto3.resource("s3", region_name="test-region")
