@@ -38,11 +38,20 @@ class Platform:
 
 
 @pytest.fixture(scope="session", autouse=True)
-def platform():
+def platform(request):
     """Set the platform up once, before any test, whatever the test order"""
     base_url = os.environ.get("E2E_BASE_URL")
     if not base_url:
         pytest.skip("E2E_BASE_URL is not set")
+
+    # Workers of a parallel run would set up the same platform at the same time
+    worker = getattr(request.config, "workerinput", {})
+    if worker.get("workercount", 1) > 1:
+        pytest.fail(
+            "These tests share one platform and must run in one process. "
+            "Run them without -n.",
+            pytrace=False,
+        )
 
     admin = Client(base_url)
     if path_of(admin.get("/setup")) != "/setup":
