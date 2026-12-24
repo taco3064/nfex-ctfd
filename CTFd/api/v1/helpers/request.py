@@ -3,6 +3,8 @@ from functools import wraps
 from flask import request
 from pydantic import ValidationError, create_model
 
+from CTFd.api.v1.helpers.schemas import APIGenerateJsonSchema, field_definition
+
 ARG_LOCATIONS = {
     "query": lambda: request.args,
     "json": lambda: request.get_json(),
@@ -18,13 +20,21 @@ def validate_args(spec, location):
     pydantic schema as spec or create it on the fly as follows:
 
     @validate_args({"name": (str, None), "id": (int, None)}, location="query")
+
+    A default of None means that the parameter may be left out or sent as null.
     """
     if isinstance(spec, dict):
-        spec = create_model("", **spec)
+        fields = {
+            name: field_definition(*definition)
+            if isinstance(definition, tuple)
+            else definition
+            for name, definition in spec.items()
+        }
+        spec = create_model("", **fields)
 
-    schema = spec.schema()
+    schema = spec.model_json_schema(schema_generator=APIGenerateJsonSchema)
 
-    defs = schema.pop("definitions", {})
+    defs = schema.pop("$defs", {})
     props = schema.get("properties", {})
     required = schema.get("required", [])
 
@@ -81,13 +91,14 @@ def validate_args(spec, location):
             data = ARG_LOCATIONS[location]()
             try:
                 # Try to load data according to pydantic spec
-                loaded = spec(**data).dict(exclude_unset=True)
+                loaded = spec(**data).model_dump(exclude_unset=True)
             except ValidationError as e:
                 # Handle reporting errors when invalid
                 resp = {}
                 errors = e.errors()
                 for err in errors:
-                    loc = err["loc"][0]
+                    # An error about the request as a whole has no field
+                    loc = err["loc"][0] if err["loc"] else "__root__"
                     msg = err["msg"]
                     resp[loc] = msg
                 return {"success": False, "errors": resp}, 400

@@ -10,6 +10,7 @@ from CTFd.api.v1.config import configs_namespace
 from CTFd.api.v1.exports import exports_namespace
 from CTFd.api.v1.files import files_namespace
 from CTFd.api.v1.flags import flags_namespace
+from CTFd.api.v1.helpers.schemas import APIGenerateJsonSchema
 from CTFd.api.v1.hints import hints_namespace
 from CTFd.api.v1.modules import modules_namespace
 from CTFd.api.v1.notifications import notifications_namespace
@@ -47,11 +48,15 @@ CTFd_API_v1 = Api(
     security=["AccessToken"],
 )
 
-CTFd_API_v1.schema_model("APISimpleErrorResponse", APISimpleErrorResponse.schema())
-CTFd_API_v1.schema_model(
-    "APIDetailedSuccessResponse", APIDetailedSuccessResponse.schema()
-)
-CTFd_API_v1.schema_model("APISimpleSuccessResponse", APISimpleSuccessResponse.schema())
+for response_model in (
+    APISimpleErrorResponse,
+    APIDetailedSuccessResponse,
+    APISimpleSuccessResponse,
+):
+    CTFd_API_v1.schema_model(
+        response_model.__name__,
+        response_model.model_json_schema(schema_generator=APIGenerateJsonSchema),
+    )
 
 CTFd_API_v1.add_namespace(challenges_namespace, "/challenges")
 CTFd_API_v1.add_namespace(tags_namespace, "/tags")

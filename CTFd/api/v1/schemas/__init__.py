@@ -2,29 +2,31 @@ from typing import Any, Dict, List, Optional
 
 from pydantic import BaseModel
 
+from CTFd.api.v1.helpers.schemas import APIGenerateJsonSchema
+
 
 class APISimpleSuccessResponse(BaseModel):
     success: bool = True
 
 
 class APIDetailedSuccessResponse(APISimpleSuccessResponse):
-    data: Optional[Any]
+    data: Optional[Any] = None
 
     @classmethod
     def apidoc(cls):
         """
         Helper to inline references from the generated schema
         """
-        schema = cls.schema()
+        schema = cls.model_json_schema(schema_generator=APIGenerateJsonSchema)
 
         try:
             key = schema["properties"]["data"]["$ref"]
             ref = key.split("/").pop()
-            definition = schema["definitions"][ref]
+            definition = schema["$defs"][ref]
             schema["properties"]["data"] = definition
-            del schema["definitions"][ref]
-            if bool(schema["definitions"]) is False:
-                del schema["definitions"]
+            del schema["$defs"][ref]
+            if bool(schema["$defs"]) is False:
+                del schema["$defs"]
         except KeyError:
             pass
 
@@ -32,23 +34,23 @@ class APIDetailedSuccessResponse(APISimpleSuccessResponse):
 
 
 class APIListSuccessResponse(APIDetailedSuccessResponse):
-    data: Optional[List[Any]]
+    data: Optional[List[Any]] = None
 
     @classmethod
     def apidoc(cls):
         """
         Helper to inline references from the generated schema
         """
-        schema = cls.schema()
+        schema = cls.model_json_schema(schema_generator=APIGenerateJsonSchema)
 
         try:
             key = schema["properties"]["data"]["items"]["$ref"]
             ref = key.split("/").pop()
-            definition = schema["definitions"][ref]
+            definition = schema["$defs"][ref]
             schema["properties"]["data"]["items"] = definition
-            del schema["definitions"][ref]
-            if bool(schema["definitions"]) is False:
-                del schema["definitions"]
+            del schema["$defs"][ref]
+            if bool(schema["$defs"]) is False:
+                del schema["$defs"]
         except KeyError:
             pass
 
@@ -63,7 +65,7 @@ class PaginatedAPIListSuccessResponse(APIListSuccessResponse):
         """
         Helper to inline references from the generated schema
         """
-        schema = cls.schema()
+        schema = cls.model_json_schema(schema_generator=APIGenerateJsonSchema)
 
         schema["properties"]["meta"] = {
             "title": "Meta",
@@ -89,11 +91,11 @@ class PaginatedAPIListSuccessResponse(APIListSuccessResponse):
         try:
             key = schema["properties"]["data"]["items"]["$ref"]
             ref = key.split("/").pop()
-            definition = schema["definitions"][ref]
+            definition = schema["$defs"][ref]
             schema["properties"]["data"]["items"] = definition
-            del schema["definitions"][ref]
-            if bool(schema["definitions"]) is False:
-                del schema["definitions"]
+            del schema["$defs"][ref]
+            if bool(schema["$defs"]) is False:
+                del schema["$defs"]
         except KeyError:
             pass
 
@@ -102,4 +104,4 @@ class PaginatedAPIListSuccessResponse(APIListSuccessResponse):
 
 class APISimpleErrorResponse(BaseModel):
     success: bool = False
-    errors: Optional[List[str]]
+    errors: Optional[List[str]] = None

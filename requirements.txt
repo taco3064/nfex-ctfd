@@ -6,6 +6,8 @@ alembic==1.16.4
     #   flask-migrate
 aniso8601==10.0.1
     # via flask-restx
+annotated-types==0.8.0
+    # via pydantic
 async-timeout==5.0.1 ; python_full_version <= '3.11.2'
     # via redis
 attrs==25.3.0
@@ -130,8 +132,10 @@ pillow==13.0.0
     # via ctfd
 pycparser==2.22 ; implementation_name != 'PyPy'
     # via cffi
-pydantic==1.10.26
+pydantic==2.14.4
     # via ctfd
+pydantic-core==2.50.5
+    # via pydantic
 pymysql==1.2.4
     # via ctfd
 pynacl==1.6.2
@@ -181,11 +185,15 @@ sqlalchemy-utils==0.42.1
     # via ctfd
 tenacity==9.2.1
     # via ctfd
-typing-extensions==4.14.1
+typing-extensions==4.16.0
     # via
     #   alembic
     #   pydantic
+    #   pydantic-core
     #   referencing
+    #   typing-inspection
+typing-inspection==0.4.5
+    # via pydantic
 urllib3==2.8.1
     # via
     #   botocore

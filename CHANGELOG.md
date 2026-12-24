@@ -8,6 +8,11 @@
 - `app.babel_instance` is gone. `app.extensions["babel"]` now holds the configuration, and the `Babel` object is `app.extensions["babel"].instance`
 - `BABEL_*` settings changed in a plugin's `load()` are ignored. To add a translation directory, append its absolute path to `app.extensions["babel"].translation_directories`
 - The chosen language is now kept on Flask's `g`. Plugin tests that make several requests inside one open `app.app_context()` keep the language of the first one, so make those requests outside it
+- Pydantic is now 2.14.4. See its [migration guide](https://docs.pydantic.dev/latest/migration/)
+- Replace `.dict()` with `.model_dump()`, `.schema()` with `.model_json_schema()`, `@validator` with `@field_validator` and `@root_validator` with `@model_validator`
+- In a plugin's own Pydantic models, an `Optional` field now needs `= None` to stay optional, and numbers are no longer turned into text
+- Dictionary specs for `validate_args` that use plain `str` and `int` types, and models from `sqlalchemy_to_pydantic`, work as before. Other types in a spec, such as `Optional[str]`, follow the Pydantic 2 rules
+- A subclass of the API response classes that reads `definitions` from the schema must read `$defs`
 
 **Plugins that use SQLAlchemy-Utils directly**
 
