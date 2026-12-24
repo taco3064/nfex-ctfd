@@ -110,8 +110,8 @@ def assert_accepted(clients, cases):
     for role, method, url, body, stored in cases:
         r = send(clients, role, method, url, body)
         assert r.status_code == 200, (method, url, body, r.get_json())
-        data = r.get_json().get("data", {})
-        assert {key: data.get(key) for key in stored} == stored, (method, url, body)
+        data = r.get_json()["data"]
+        assert {key: data[key] for key in stored} == stored, (method, url, body)
 
 
 def test_unknown_fields_are_ignored():

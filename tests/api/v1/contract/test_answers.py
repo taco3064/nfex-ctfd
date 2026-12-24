@@ -483,6 +483,11 @@ def answers(teams):
             "challenges/{challenge}",
             signed_in(ok(player_challenge), ok(challenge)),
         ),
+        # The one challenge that is in a module
+        (
+            "challenges/{unsolved}",
+            signed_in(ok({**empty_challenge, "modules": [REF]})),
+        ),
         (
             "challenges/{locked}",
             signed_in(ok(hidden_challenge), ok(empty_challenge)),
