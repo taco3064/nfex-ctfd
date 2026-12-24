@@ -96,7 +96,7 @@ bcrypt is now 5.1.0. Passwords of CTFd accounts and teams are not affected, and 
 **Deployment**
 
 - The container image now uses Python 3.14. An installation without the image needs Python 3.14 and a new virtual environment
-- HTTPS connections now refuse certificates that do not follow the current standard (RFC 5280). This can affect servers with a private certificate authority, whose certificate must then be reissued
+- HTTPS and `rediss://` connections now refuse certificates that do not follow the current standard (RFC 5280). This can affect servers with a private certificate authority, whose certificate must then be reissued
 - `SERVER_NAME` no longer refuses requests for other hosts. Set `TRUSTED_HOSTS` for that
 - A text field in a multipart form may be at most 500,000 bytes; larger ones answer 413. Uploaded files are not affected
 - An API request with a body that is not marked as JSON answers 415 instead of 400
