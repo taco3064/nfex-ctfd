@@ -1,16 +1,17 @@
 from marshmallow import fields
 
-from CTFd.models import Ratings, ma
+from CTFd.models import Ratings
+from CTFd.schemas.base import BaseSchema
 from CTFd.schemas.challenges import ChallengeSchema
 from CTFd.schemas.users import UserSchema
 from CTFd.utils import string_types
 
 
-class RatingSchema(ma.ModelSchema):
+class RatingSchema(BaseSchema):
     user = fields.Nested(UserSchema, only=["id", "name"])
     challenge = fields.Nested(ChallengeSchema, only=["id", "name", "category"])
 
-    class Meta:
+    class Meta(BaseSchema.Meta):
         model = Ratings
         include_fk = True
         dump_only = ("id", "date", "user_id", "challenge_id")

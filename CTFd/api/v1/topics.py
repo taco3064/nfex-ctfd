@@ -2,6 +2,7 @@ from typing import List
 
 from flask import request
 from flask_restx import Namespace, Resource
+from marshmallow import ValidationError
 
 from CTFd.api.v1.helpers.request import validate_args
 from CTFd.api.v1.helpers.schemas import sqlalchemy_to_pydantic
@@ -67,10 +68,7 @@ class TopicList(Resource):
         schema = TopicSchema(many=True)
         response = schema.dump(topics)
 
-        if response.errors:
-            return {"success": False, "errors": response.errors}, 400
-
-        return {"success": True, "data": response.data}
+        return {"success": True, "data": response}
 
     @admins_only
     @topics_namespace.doc(
@@ -91,12 +89,12 @@ class TopicList(Resource):
             topic = Topics.query.filter_by(value=value).first()
             if topic is None:
                 schema = TopicSchema()
-                response = schema.load(req, session=db.session)
+                try:
+                    response = schema.load(req, session=db.session)
+                except ValidationError as err:
+                    return {"success": False, "errors": err.messages}, 400
 
-                if response.errors:
-                    return {"success": False, "errors": response.errors}, 400
-
-                topic = response.data
+                topic = response
                 db.session.add(topic)
                 db.session.commit()
         else:
@@ -111,13 +109,13 @@ class TopicList(Resource):
         else:
             return {"success": False}, 400
 
-        db.session.add(response.data)
+        db.session.add(response)
         db.session.commit()
 
-        response = schema.dump(response.data)
+        response = schema.dump(response)
         db.session.close()
 
-        return {"success": True, "data": response.data}
+        return {"success": True, "data": response}
 
     @admins_only
     @topics_namespace.doc(
@@ -162,10 +160,7 @@ class Topic(Resource):
         topic = Topics.query.filter_by(id=topic_id).first_or_404()
         response = TopicSchema().dump(topic)
 
-        if response.errors:
-            return {"success": False, "errors": response.errors}, 400
-
-        return {"success": True, "data": response.data}
+        return {"success": True, "data": response}
 
     @admins_only
     @topics_namespace.doc(

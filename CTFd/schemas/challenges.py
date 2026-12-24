@@ -2,7 +2,8 @@ from marshmallow import fields, validate, validates
 from marshmallow.exceptions import ValidationError
 from marshmallow_sqlalchemy import field_for
 
-from CTFd.models import Challenges, Modules, ma
+from CTFd.models import Challenges, Modules
+from CTFd.schemas.base import BaseSchema, Integer
 
 
 class ChallengeRequirementsValidator(validate.Validator):
@@ -24,8 +25,8 @@ class ChallengeRequirementsValidator(validate.Validator):
         return value
 
 
-class ChallengeSchema(ma.ModelSchema):
-    class Meta:
+class ChallengeSchema(BaseSchema):
+    class Meta(BaseSchema.Meta):
         model = Challenges
         include_fk = True
         dump_only = ("id",)
@@ -70,6 +71,7 @@ class ChallengeSchema(ma.ModelSchema):
     position = field_for(
         Challenges,
         "position",
+        field_class=Integer,
         validate=[
             validate.Range(
                 min=0,
@@ -82,6 +84,7 @@ class ChallengeSchema(ma.ModelSchema):
     max_attempts = field_for(
         Challenges,
         "max_attempts",
+        field_class=Integer,
         allow_none=False,
         error_messages={
             "null": "Challenge could not be saved. Max attempts cannot be null, use 0 for unlimited attempts"
@@ -100,10 +103,10 @@ class ChallengeSchema(ma.ModelSchema):
         validate=[ChallengeRequirementsValidator()],
     )
 
-    module_ids = fields.List(fields.Integer(), allow_none=True)
+    module_ids = fields.List(Integer(), allow_none=True)
 
     @validates("module_ids")
-    def validate_module_ids(self, value):
+    def validate_module_ids(self, value, **kwargs):
         ids = {i for i in (value or []) if isinstance(i, int)}
         if not ids:
             return

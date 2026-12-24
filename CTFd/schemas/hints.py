@@ -1,12 +1,18 @@
-from CTFd.models import Hints, ma
+from marshmallow import fields
+
+from CTFd.models import Hints
+from CTFd.schemas.base import BaseSchema
 from CTFd.utils import string_types
 
 
-class HintSchema(ma.ModelSchema):
-    class Meta:
+class HintSchema(BaseSchema):
+    class Meta(BaseSchema.Meta):
         model = Hints
         include_fk = True
         dump_only = ("id", "type", "html")
+
+    # Read from the model property, which no column or relationship provides
+    html = fields.String(dump_only=True)
 
     views = {
         "locked": ["id", "title", "type", "challenge", "challenge_id", "cost"],
@@ -43,5 +49,9 @@ class HintSchema(ma.ModelSchema):
                     "Passing a list of fields to HintSchema will be removed in CTFd 4.0. Please pass a view name instead."
                 )
                 kwargs["only"] = view
+
+        # `html` renders the content, so it is only dumped when asked for by name
+        if kwargs.get("only") is None:
+            kwargs["exclude"] = [*kwargs.get("exclude", ()), "html"]
 
         super(HintSchema, self).__init__(*args, **kwargs)

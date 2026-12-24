@@ -1,9 +1,10 @@
-from CTFd.models import Files, ma
+from CTFd.models import Files
+from CTFd.schemas.base import BaseSchema
 from CTFd.utils import string_types
 
 
-class FileSchema(ma.ModelSchema):
-    class Meta:
+class FileSchema(BaseSchema):
+    class Meta(BaseSchema.Meta):
         model = Files
         include_fk = True
         dump_only = ("id", "type", "location")

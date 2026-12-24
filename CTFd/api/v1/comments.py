@@ -96,9 +96,6 @@ class CommentList(Resource):
         schema = CommentSchema(many=True)
         response = schema.dump(comments.items)
 
-        if response.errors:
-            return {"success": False, "errors": response.errors}, 400
-
         return {
             "meta": {
                 "pagination": {
@@ -111,7 +108,7 @@ class CommentList(Resource):
                 }
             },
             "success": True,
-            "data": response.data,
+            "data": response,
         }
 
     @admins_only
@@ -140,7 +137,7 @@ class CommentList(Resource):
         response = schema.dump(m)
         db.session.close()
 
-        return {"success": True, "data": response.data}
+        return {"success": True, "data": response}
 
 
 @comments_namespace.route("/<comment_id>")

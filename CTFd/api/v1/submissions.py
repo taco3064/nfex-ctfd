@@ -2,6 +2,7 @@ from typing import List
 
 from flask import request
 from flask_restx import Namespace, Resource
+from marshmallow import ValidationError
 
 from CTFd.api.v1.helpers.request import validate_args
 from CTFd.api.v1.helpers.schemas import sqlalchemy_to_pydantic
@@ -96,9 +97,6 @@ class SubmissionsList(Resource):
 
         response = schema.dump(submissions.items)
 
-        if response.errors:
-            return {"success": False, "errors": response.errors}, 400
-
         return {
             "meta": {
                 "pagination": {
@@ -111,7 +109,7 @@ class SubmissionsList(Resource):
                 }
             },
             "success": True,
-            "data": response.data,
+            "data": response,
         }
 
     @admins_only
@@ -130,14 +128,15 @@ class SubmissionsList(Resource):
         req = json_args
         Model = Submissions.get_child(type=req.get("type"))
         schema = SubmissionSchema(instance=Model())
-        response = schema.load(req)
-        if response.errors:
-            return {"success": False, "errors": response.errors}, 400
+        try:
+            response = schema.load(req)
+        except ValidationError as err:
+            return {"success": False, "errors": err.messages}, 400
 
-        db.session.add(response.data)
+        db.session.add(response)
         db.session.commit()
 
-        response = schema.dump(response.data)
+        response = schema.dump(response)
         db.session.close()
 
         # Delete standings cache
@@ -145,7 +144,7 @@ class SubmissionsList(Resource):
         # Delete challenges cache
         clear_challenges()
 
-        return {"success": True, "data": response.data}
+        return {"success": True, "data": response}
 
 
 @submissions_namespace.route("/<submission_id>")
@@ -167,10 +166,7 @@ class Submission(Resource):
         schema = SubmissionSchema()
         response = schema.dump(submission)
 
-        if response.errors:
-            return {"success": False, "errors": response.errors}, 400
-
-        return {"success": True, "data": response.data}
+        return {"success": True, "data": response}
 
     @admins_only
     @submissions_namespace.doc(
@@ -240,10 +236,7 @@ class Submission(Resource):
         schema = SubmissionSchema()
         response = schema.dump(submission)
 
-        if response.errors:
-            return {"success": False, "errors": response.errors}, 400
-
-        return {"success": True, "data": response.data}
+        return {"success": True, "data": response}
 
     @admins_only
     @submissions_namespace.doc(

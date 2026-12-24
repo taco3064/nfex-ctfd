@@ -1,8 +1,9 @@
-from CTFd.models import Challenges, ModuleAudienceAccess, Modules, ma
+from CTFd.models import Challenges, ModuleAudienceAccess, Modules
+from CTFd.schemas.base import BaseSchema
 
 
-class ModuleSchema(ma.ModelSchema):
-    class Meta:
+class ModuleSchema(BaseSchema):
+    class Meta(BaseSchema.Meta):
         model = Modules
         include_fk = True
         dump_only = ("id",)
@@ -15,15 +16,15 @@ class ModuleSchema(ma.ModelSchema):
         super(ModuleSchema, self).__init__(*args, **kwargs)
 
 
-class ModuleChallengeSchema(ma.ModelSchema):
-    class Meta:
+class ModuleChallengeSchema(BaseSchema):
+    class Meta(BaseSchema.Meta):
         model = Challenges
         fields = ("id", "name", "category")
         dump_only = ("id",)
 
 
-class ModuleAudienceAccessSchema(ma.ModelSchema):
-    class Meta:
+class ModuleAudienceAccessSchema(BaseSchema):
+    class Meta(BaseSchema.Meta):
         model = ModuleAudienceAccess
         include_fk = True
         dump_only = ("id",)

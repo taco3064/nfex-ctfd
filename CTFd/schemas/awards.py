@@ -1,9 +1,10 @@
-from CTFd.models import Awards, ma
+from CTFd.models import Awards
+from CTFd.schemas.base import BaseSchema
 from CTFd.utils import string_types
 
 
-class AwardSchema(ma.ModelSchema):
-    class Meta:
+class AwardSchema(BaseSchema):
+    class Meta(BaseSchema.Meta):
         model = Awards
         include_fk = True
         dump_only = ("id", "date")

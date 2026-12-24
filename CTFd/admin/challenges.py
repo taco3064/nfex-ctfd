@@ -91,9 +91,7 @@ def challenges_preview(challenge_id):
         }
         files.append(url_for("views.files", path=f.location, token=serialize(token)))
 
-    tags = [
-        tag["value"] for tag in TagSchema("user", many=True).dump(challenge.tags).data
-    ]
+    tags = [tag["value"] for tag in TagSchema("user", many=True).dump(challenge.tags)]
 
     content = render_template(
         chal_class.templates["view"].lstrip("/"),

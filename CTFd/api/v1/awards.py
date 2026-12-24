@@ -2,6 +2,7 @@ from typing import List
 
 from flask import request
 from flask_restx import Namespace, Resource
+from marshmallow import ValidationError
 
 from CTFd.api.v1.helpers.request import validate_args
 from CTFd.api.v1.helpers.schemas import sqlalchemy_to_pydantic
@@ -82,10 +83,7 @@ class AwardList(Resource):
         schema = AwardSchema(many=True)
         response = schema.dump(awards)
 
-        if response.errors:
-            return {"success": False, "errors": response.errors}, 400
-
-        return {"success": True, "data": response.data}
+        return {"success": True, "data": response}
 
     @admins_only
     @awards_namespace.doc(
@@ -122,20 +120,21 @@ class AwardList(Resource):
 
         schema = AwardSchema()
 
-        response = schema.load(req, session=db.session)
-        if response.errors:
-            return {"success": False, "errors": response.errors}, 400
+        try:
+            response = schema.load(req, session=db.session)
+        except ValidationError as err:
+            return {"success": False, "errors": err.messages}, 400
 
-        db.session.add(response.data)
+        db.session.add(response)
         db.session.commit()
 
-        response = schema.dump(response.data)
+        response = schema.dump(response)
         db.session.close()
 
         # Delete standings cache because awards can change scores
         clear_standings()
 
-        return {"success": True, "data": response.data}
+        return {"success": True, "data": response}
 
 
 @awards_namespace.route("/<award_id>")
@@ -155,10 +154,8 @@ class Award(Resource):
     def get(self, award_id):
         award = Awards.query.filter_by(id=award_id).first_or_404()
         response = AwardSchema().dump(award)
-        if response.errors:
-            return {"success": False, "errors": response.errors}, 400
 
-        return {"success": True, "data": response.data}
+        return {"success": True, "data": response}
 
     @admins_only
     @awards_namespace.doc(

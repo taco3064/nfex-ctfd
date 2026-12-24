@@ -65,10 +65,7 @@ class TokenList(Resource):
             tokens
         )
 
-        if response.errors:
-            return {"success": False, "errors": response.errors}, 400
-
-        return {"success": True, "data": response.data}
+        return {"success": True, "data": response}
 
     @require_verified_emails
     @authed_only
@@ -98,10 +95,7 @@ class TokenList(Resource):
         schema = TokenSchema(view="admin")
         response = schema.dump(token)
 
-        if response.errors:
-            return {"success": False, "errors": response.errors}, 400
-
-        return {"success": True, "data": response.data}
+        return {"success": True, "data": response}
 
 
 @tokens_namespace.route("/<token_id>")
@@ -131,10 +125,7 @@ class TokenDetail(Resource):
         schema = TokenSchema(view=user_type)
         response = schema.dump(token)
 
-        if response.errors:
-            return {"success": False, "errors": response.errors}, 400
-
-        return {"success": True, "data": response.data}
+        return {"success": True, "data": response}
 
     @require_verified_emails
     @authed_only

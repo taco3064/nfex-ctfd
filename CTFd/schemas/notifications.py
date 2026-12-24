@@ -1,11 +1,12 @@
 from marshmallow import fields
 
-from CTFd.models import Notifications, ma
+from CTFd.models import Notifications
+from CTFd.schemas.base import BaseSchema
 from CTFd.utils import string_types
 
 
-class NotificationSchema(ma.ModelSchema):
-    class Meta:
+class NotificationSchema(BaseSchema):
+    class Meta(BaseSchema.Meta):
         model = Notifications
         include_fk = True
         dump_only = ("id", "date", "html")

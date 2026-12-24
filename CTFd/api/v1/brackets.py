@@ -1,5 +1,6 @@
 from flask import request
 from flask_restx import Namespace, Resource
+from marshmallow import ValidationError
 
 from CTFd.api.v1.helpers.request import validate_args
 from CTFd.constants import RawEnum
@@ -37,26 +38,24 @@ class BracketList(Resource):
         brackets = Brackets.query.filter_by(**query_args).filter(*filters).all()
         schema = BracketSchema(many=True)
         response = schema.dump(brackets)
-        if response.errors:
-            return {"success": False, "errors": response.errors}, 400
-        return {"success": True, "data": response.data}
+        return {"success": True, "data": response}
 
     @admins_only
     def post(self):
         req = request.get_json()
         schema = BracketSchema()
-        response = schema.load(req, session=db.session)
+        try:
+            response = schema.load(req, session=db.session)
+        except ValidationError as err:
+            return {"success": False, "errors": err.messages}, 400
 
-        if response.errors:
-            return {"success": False, "errors": response.errors}, 400
-
-        db.session.add(response.data)
+        db.session.add(response)
         db.session.commit()
 
-        response = schema.dump(response.data)
+        response = schema.dump(response)
         db.session.close()
 
-        return {"success": True, "data": response.data}
+        return {"success": True, "data": response}
 
 
 @brackets_namespace.route("/<int:bracket_id>")
@@ -68,16 +67,17 @@ class Bracket(Resource):
 
         req = request.get_json()
 
-        response = schema.load(req, session=db.session, instance=bracket)
-        if response.errors:
-            return {"success": False, "errors": response.errors}, 400
+        try:
+            response = schema.load(req, session=db.session, instance=bracket)
+        except ValidationError as err:
+            return {"success": False, "errors": err.messages}, 400
 
         db.session.commit()
 
-        response = schema.dump(response.data)
+        response = schema.dump(response)
         db.session.close()
 
-        return {"success": True, "data": response.data}
+        return {"success": True, "data": response}
 
     @admins_only
     def delete(self, bracket_id):

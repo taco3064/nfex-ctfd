@@ -2,6 +2,7 @@ from typing import List
 
 from flask import abort, request
 from flask_restx import Namespace, Resource
+from marshmallow import ValidationError
 
 from CTFd.api.v1.helpers.request import validate_args
 from CTFd.api.v1.helpers.schemas import sqlalchemy_to_pydantic
@@ -93,10 +94,7 @@ class UnlockList(Resource):
         schema = UnlockSchema()
         response = schema.dump(unlocks)
 
-        if response.errors:
-            return {"success": False, "errors": response.errors}, 400
-
-        return {"success": True, "data": response.data}
+        return {"success": True, "data": response}
 
     @during_ctf_time_only
     @check_challenge_visibility
@@ -212,12 +210,12 @@ class UnlockList(Resource):
                     )
 
                 schema = UnlockSchema()
-                response = schema.load(req, session=db.session)
+                try:
+                    response = schema.load(req, session=db.session)
+                except ValidationError as err:
+                    return {"success": False, "errors": err.messages}, 400
 
-                if response.errors:
-                    return {"success": False, "errors": response.errors}, 400
-
-                response.data.ip = get_ip(req=request)
+                response.ip = get_ip(req=request)
 
                 # Search for an existing unlock that matches the target and type
                 # And matches either the requesting user id or the requesting team id
@@ -235,7 +233,7 @@ class UnlockList(Resource):
                         400,
                     )
 
-                db.session.add(response.data)
+                db.session.add(response)
 
                 award_schema = AwardSchema()
                 award = {
@@ -248,13 +246,13 @@ class UnlockList(Resource):
                 }
 
                 award = award_schema.load(award)
-                db.session.add(award.data)
+                db.session.add(award)
                 db.session.commit()
                 clear_standings()
 
-                response = schema.dump(response.data)
+                response = schema.dump(response)
 
-                return {"success": True, "data": response.data}
+                return {"success": True, "data": response}
             elif target_type == "solutions":
                 if not is_admin():
                     if target.state == "visible":
@@ -272,12 +270,12 @@ class UnlockList(Resource):
                         abort(404)
 
                 schema = UnlockSchema()
-                response = schema.load(req, session=db.session)
+                try:
+                    response = schema.load(req, session=db.session)
+                except ValidationError as err:
+                    return {"success": False, "errors": err.messages}, 400
 
-                if response.errors:
-                    return {"success": False, "errors": response.errors}, 400
-
-                response.data.ip = get_ip(req=request)
+                response.ip = get_ip(req=request)
 
                 # Search for an existing unlock that matches the target and type
                 # And matches either the requesting user id or the requesting team id
@@ -295,12 +293,12 @@ class UnlockList(Resource):
                         400,
                     )
 
-                db.session.add(response.data)
+                db.session.add(response)
                 db.session.commit()
 
-                response = schema.dump(response.data)
+                response = schema.dump(response)
 
-                return {"success": True, "data": response.data}
+                return {"success": True, "data": response}
             else:
                 return (
                     {

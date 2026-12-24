@@ -2,6 +2,8 @@ import csv
 import json
 from io import BytesIO, StringIO
 
+from marshmallow import ValidationError
+
 from CTFd.models import (
     Flags,
     Hints,
@@ -375,12 +377,12 @@ def load_users_teams_csv(dict_reader):
             "yes",
         )
 
-        response = user_schema.load(line)
-        if response.errors:
-            errors.append((i, response.errors))
+        try:
+            user = user_schema.load(line)
+        except ValidationError as err:
+            errors.append((i, err.messages))
             continue
 
-        user = response.data
         db.session.add(user)
         db.session.commit()
 
@@ -394,12 +396,12 @@ def load_users_teams_csv(dict_reader):
                 "email": team_email,
                 "password": team_password,
             }
-            response = team_schema.load(team_data)
-            if response.errors:
-                errors.append((i, response.errors))
+            try:
+                team = team_schema.load(team_data)
+            except ValidationError as err:
+                errors.append((i, err.messages))
                 continue
 
-            team = response.data
             db.session.add(team)
             db.session.commit()
 
@@ -448,11 +450,12 @@ def load_users_csv(dict_reader):
     schema = UserSchema()
     errors = []
     for i, line in enumerate(dict_reader):
-        response = schema.load(line)
-        if response.errors:
-            errors.append((i, response.errors))
+        try:
+            response = schema.load(line)
+        except ValidationError as err:
+            errors.append((i, err.messages))
         else:
-            db.session.add(response.data)
+            db.session.add(response)
             db.session.commit()
     if errors:
         return errors
@@ -463,11 +466,12 @@ def load_teams_csv(dict_reader):
     schema = TeamSchema()
     errors = []
     for i, line in enumerate(dict_reader):
-        response = schema.load(line)
-        if response.errors:
-            errors.append((i, response.errors))
+        try:
+            response = schema.load(line)
+        except ValidationError as err:
+            errors.append((i, err.messages))
         else:
-            db.session.add(response.data)
+            db.session.add(response)
             db.session.commit()
     if errors:
         return errors
@@ -492,9 +496,10 @@ def load_challenges_csv(dict_reader):
         type_data = json.loads(line.pop("type_data", "{}") or "{}")
         line.update(type_data)
 
-        response = schema.load(line)
-        if response.errors:
-            errors.append((i + 1, response.errors))
+        try:
+            schema.load(line)
+        except ValidationError as err:
+            errors.append((i + 1, err.messages))
             continue
 
         ChallengeClass = get_chal_class(challenge_type)

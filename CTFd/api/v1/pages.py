@@ -2,6 +2,7 @@ from typing import List
 
 from flask import request
 from flask_restx import Namespace, Resource
+from marshmallow import ValidationError
 
 from CTFd.api.v1.helpers.request import validate_args
 from CTFd.api.v1.helpers.schemas import sqlalchemy_to_pydantic
@@ -80,10 +81,8 @@ class PageList(Resource):
         pages = Pages.query.filter_by(**query_args).filter(*filters).all()
         schema = PageSchema(exclude=["content"], many=True)
         response = schema.dump(pages)
-        if response.errors:
-            return {"success": False, "errors": response.errors}, 400
 
-        return {"success": True, "data": response.data}
+        return {"success": True, "data": response}
 
     @admins_only
     @pages_namespace.doc(
@@ -100,20 +99,20 @@ class PageList(Resource):
     def post(self, json_args):
         req = json_args
         schema = PageSchema()
-        response = schema.load(req)
+        try:
+            response = schema.load(req)
+        except ValidationError as err:
+            return {"success": False, "errors": err.messages}, 400
 
-        if response.errors:
-            return {"success": False, "errors": response.errors}, 400
-
-        db.session.add(response.data)
+        db.session.add(response)
         db.session.commit()
 
-        response = schema.dump(response.data)
+        response = schema.dump(response)
         db.session.close()
 
         clear_pages()
 
-        return {"success": True, "data": response.data}
+        return {"success": True, "data": response}
 
 
 @pages_namespace.route("/<page_id>")
@@ -135,10 +134,7 @@ class PageDetail(Resource):
         schema = PageSchema()
         response = schema.dump(page)
 
-        if response.errors:
-            return {"success": False, "errors": response.errors}, 400
-
-        return {"success": True, "data": response.data}
+        return {"success": True, "data": response}
 
     @admins_only
     @pages_namespace.doc(description="Endpoint to edit a page object")
@@ -147,19 +143,19 @@ class PageDetail(Resource):
         req = request.get_json()
 
         schema = PageSchema(partial=True)
-        response = schema.load(req, instance=page, partial=True)
-
-        if response.errors:
-            return {"success": False, "errors": response.errors}, 400
+        try:
+            response = schema.load(req, instance=page, partial=True)
+        except ValidationError as err:
+            return {"success": False, "errors": err.messages}, 400
 
         db.session.commit()
 
-        response = schema.dump(response.data)
+        response = schema.dump(response)
         db.session.close()
 
         clear_pages()
 
-        return {"success": True, "data": response.data}
+        return {"success": True, "data": response}
 
     @admins_only
     @pages_namespace.doc(

@@ -2,6 +2,7 @@ from typing import List
 
 from flask import abort, request, session
 from flask_restx import Namespace, Resource
+from marshmallow import ValidationError
 
 from CTFd.api.v1.helpers.request import validate_args
 from CTFd.api.v1.helpers.schemas import sqlalchemy_to_pydantic
@@ -130,9 +131,6 @@ class UserList(Resource):
 
         response = UserSchema(view="user", many=True).dump(users.items)
 
-        if response.errors:
-            return {"success": False, "errors": response.errors}, 400
-
         return {
             "meta": {
                 "pagination": {
@@ -145,7 +143,7 @@ class UserList(Resource):
                 }
             },
             "success": True,
-            "data": response.data,
+            "data": response,
         }
 
     @admins_only
@@ -165,17 +163,17 @@ class UserList(Resource):
     def post(self):
         req = request.get_json()
         schema = UserSchema("admin")
-        response = schema.load(req)
+        try:
+            response = schema.load(req)
+        except ValidationError as err:
+            return {"success": False, "errors": err.messages}, 400
 
-        if response.errors:
-            return {"success": False, "errors": response.errors}, 400
-
-        db.session.add(response.data)
+        db.session.add(response)
         db.session.commit()
 
         if request.args.get("notify"):
-            name = response.data.name
-            email = response.data.email
+            name = response.name
+            email = response.email
             password = req.get("password")
 
             user_created_notification(addr=email, name=name, password=password)
@@ -183,9 +181,9 @@ class UserList(Resource):
         clear_standings()
         clear_challenges()
 
-        response = schema.dump(response.data)
+        response = schema.dump(response)
 
-        return {"success": True, "data": response.data}
+        return {"success": True, "data": response}
 
 
 @users_namespace.route("/<int:user_id>")
@@ -245,15 +243,16 @@ class UserPublic(Resource):
             )
 
         schema = UserSchema(view="admin", instance=user, partial=True)
-        response = schema.load(data)
-        if response.errors:
-            return {"success": False, "errors": response.errors}, 400
+        try:
+            response = schema.load(data)
+        except ValidationError as err:
+            return {"success": False, "errors": err.messages}, 400
 
         # This generates the response first before actually changing the type
         # This avoids an error during User type changes where we change
         # the polymorphic identity resulting in an ObjectDeletedError
         # https://github.com/CTFd/CTFd/issues/1794
-        response = schema.dump(response.data)
+        response = schema.dump(response)
         db.session.commit()
         db.session.close()
 
@@ -261,7 +260,7 @@ class UserPublic(Resource):
         clear_standings()
         clear_challenges()
 
-        return {"success": True, "data": response.data}
+        return {"success": True, "data": response}
 
     @admins_only
     @users_namespace.doc(
@@ -308,7 +307,7 @@ class UserPrivate(Resource):
     )
     def get(self):
         user = get_current_user()
-        response = UserSchema("self").dump(user).data
+        response = UserSchema("self").dump(user)
 
         # A user can always calculate their score regardless of any setting because they can simply sum all of their challenges
         # Therefore a user requesting their private data should be able to get their own current score
@@ -333,22 +332,23 @@ class UserPrivate(Resource):
         user = get_current_user()
         data = request.get_json()
         schema = UserSchema(view="self", instance=user, partial=True)
-        response = schema.load(data)
-        if response.errors:
-            return {"success": False, "errors": response.errors}, 400
+        try:
+            response = schema.load(data)
+        except ValidationError as err:
+            return {"success": False, "errors": err.messages}, 400
 
         db.session.commit()
 
         # Update user's session for the new session hash
         update_user(user)
 
-        response = schema.dump(response.data)
+        response = schema.dump(response)
         db.session.close()
 
         clear_standings()
         clear_challenges()
 
-        return {"success": True, "data": response.data}
+        return {"success": True, "data": response}
 
 
 @users_namespace.route("/me/submissions")
@@ -364,11 +364,8 @@ class UserPrivateSubmissions(Resource):
             user_id=user.id, challenge_id=challenge_id
         )
 
-        if response.errors:
-            return {"success": False, "errors": response.errors}, 400
-
-        count = len(response.data)
-        return {"success": True, "data": response.data, "meta": {"count": count}}
+        count = len(response)
+        return {"success": True, "data": response, "meta": {"count": count}}
 
 
 @users_namespace.route("/me/solves")
@@ -381,11 +378,8 @@ class UserPrivateSolves(Resource):
         view = "user" if not is_admin() else "admin"
         response = SubmissionSchema(view=view, many=True).dump(solves)
 
-        if response.errors:
-            return {"success": False, "errors": response.errors}, 400
-
-        count = len(response.data)
-        return {"success": True, "data": response.data, "meta": {"count": count}}
+        count = len(response)
+        return {"success": True, "data": response, "meta": {"count": count}}
 
 
 @users_namespace.route("/me/fails")
@@ -402,10 +396,8 @@ class UserPrivateFails(Resource):
         # Only actually show fail data for admins.
         if is_admin():
             response = SubmissionSchema(view=view, many=True).dump(fails)
-            if response.errors:
-                return {"success": False, "errors": response.errors}, 400
 
-            data = response.data
+            data = response
         else:
             data = []
 
@@ -424,11 +416,8 @@ class UserPrivateAwards(Resource):
         view = "user" if not is_admin() else "admin"
         response = AwardSchema(view=view, many=True).dump(awards)
 
-        if response.errors:
-            return {"success": False, "errors": response.errors}, 400
-
-        count = len(response.data)
-        return {"success": True, "data": response.data, "meta": {"count": count}}
+        count = len(response)
+        return {"success": True, "data": response, "meta": {"count": count}}
 
 
 @users_namespace.route("/<user_id>/solves")
@@ -447,11 +436,8 @@ class UserPublicSolves(Resource):
         view = "user" if not is_admin() else "admin"
         response = SubmissionSchema(view=view, many=True).dump(solves)
 
-        if response.errors:
-            return {"success": False, "errors": response.errors}, 400
-
-        count = len(response.data)
-        return {"success": True, "data": response.data, "meta": {"count": count}}
+        count = len(response)
+        return {"success": True, "data": response, "meta": {"count": count}}
 
 
 @users_namespace.route("/<user_id>/fails")
@@ -473,10 +459,8 @@ class UserPublicFails(Resource):
         # Only actually show fail data for admins.
         if is_admin():
             response = SubmissionSchema(view=view, many=True).dump(fails)
-            if response.errors:
-                return {"success": False, "errors": response.errors}, 400
 
-            data = response.data
+            data = response
         else:
             data = []
 
@@ -499,11 +483,8 @@ class UserPublicAwards(Resource):
         view = "user" if not is_admin() else "admin"
         response = AwardSchema(view=view, many=True).dump(awards)
 
-        if response.errors:
-            return {"success": False, "errors": response.errors}, 400
-
-        count = len(response.data)
-        return {"success": True, "data": response.data, "meta": {"count": count}}
+        count = len(response)
+        return {"success": True, "data": response, "meta": {"count": count}}
 
 
 @users_namespace.route("/<int:user_id>/email")

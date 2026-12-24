@@ -1,8 +1,9 @@
-from CTFd.models import Brackets, ma
+from CTFd.models import Brackets
+from CTFd.schemas.base import BaseSchema
 
 
-class BracketSchema(ma.ModelSchema):
-    class Meta:
+class BracketSchema(BaseSchema):
+    class Meta(BaseSchema.Meta):
         model = Brackets
         include_fk = True
         dump_only = ("id",)

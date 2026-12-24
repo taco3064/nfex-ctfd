@@ -2,6 +2,7 @@ from typing import List
 
 from flask import request
 from flask_restx import Namespace, Resource
+from marshmallow import ValidationError
 
 from CTFd.api.v1.helpers.request import validate_args
 from CTFd.api.v1.helpers.schemas import sqlalchemy_to_pydantic
@@ -67,10 +68,8 @@ class ConfigList(Resource):
         configs = Configs.query.filter_by(**query_args).filter(*filters).all()
         schema = ConfigSchema(many=True)
         response = schema.dump(configs)
-        if response.errors:
-            return {"success": False, "errors": response.errors}, 400
 
-        return {"success": True, "data": response.data}
+        return {"success": True, "data": response}
 
     @admins_only
     @configs_namespace.doc(
@@ -86,22 +85,22 @@ class ConfigList(Resource):
     def post(self):
         req = request.get_json()
         schema = ConfigSchema()
-        response = schema.load(req)
+        try:
+            response = schema.load(req)
+        except ValidationError as err:
+            return {"success": False, "errors": err.messages}, 400
 
-        if response.errors:
-            return {"success": False, "errors": response.errors}, 400
-
-        db.session.add(response.data)
+        db.session.add(response)
         db.session.commit()
 
-        response = schema.dump(response.data)
+        response = schema.dump(response)
         db.session.close()
 
         clear_config()
         clear_standings()
         clear_challenges()
 
-        return {"success": True, "data": response.data}
+        return {"success": True, "data": response}
 
     @admins_only
     @configs_namespace.doc(
@@ -113,9 +112,10 @@ class ConfigList(Resource):
         schema = ConfigSchema()
 
         for key, value in req.items():
-            response = schema.load({"key": key, "value": value})
-            if response.errors:
-                return {"success": False, "errors": response.errors}, 400
+            try:
+                schema.load({"key": key, "value": value})
+            except ValidationError as err:
+                return {"success": False, "errors": err.messages}, 400
             set_config(key=key, value=value)
 
         clear_config()
@@ -142,7 +142,7 @@ class Config(Resource):
         config = Configs.query.filter_by(key=config_key).first_or_404()
         schema = ConfigSchema()
         response = schema.dump(config)
-        return {"success": True, "data": response.data}
+        return {"success": True, "data": response}
 
     @admins_only
     @configs_namespace.doc(
@@ -160,26 +160,26 @@ class Config(Resource):
         data = request.get_json()
         if config:
             schema = ConfigSchema(instance=config, partial=True)
-            response = schema.load(data)
         else:
             schema = ConfigSchema()
             data["key"] = config_key
+
+        try:
             response = schema.load(data)
+        except ValidationError as err:
+            return {"success": False, "errors": err.messages}, 400
 
-        if response.errors:
-            return {"success": False, "errors": response.errors}, 400
-
-        db.session.add(response.data)
+        db.session.add(response)
         db.session.commit()
 
-        response = schema.dump(response.data)
+        response = schema.dump(response)
         db.session.close()
 
         clear_config()
         clear_standings()
         clear_challenges()
 
-        return {"success": True, "data": response.data}
+        return {"success": True, "data": response}
 
     @admins_only
     @configs_namespace.doc(
@@ -221,27 +221,24 @@ class FieldList(Resource):
 
         response = schema.dump(fields)
 
-        if response.errors:
-            return {"success": False, "errors": response.errors}, 400
-
-        return {"success": True, "data": response.data}
+        return {"success": True, "data": response}
 
     @admins_only
     def post(self):
         req = request.get_json()
         schema = FieldSchema()
-        response = schema.load(req, session=db.session)
+        try:
+            response = schema.load(req, session=db.session)
+        except ValidationError as err:
+            return {"success": False, "errors": err.messages}, 400
 
-        if response.errors:
-            return {"success": False, "errors": response.errors}, 400
-
-        db.session.add(response.data)
+        db.session.add(response)
         db.session.commit()
 
-        response = schema.dump(response.data)
+        response = schema.dump(response)
         db.session.close()
 
-        return {"success": True, "data": response.data}
+        return {"success": True, "data": response}
 
 
 @configs_namespace.route("/fields/<field_id>")
@@ -253,10 +250,7 @@ class Field(Resource):
 
         response = schema.dump(field)
 
-        if response.errors:
-            return {"success": False, "errors": response.errors}, 400
-
-        return {"success": True, "data": response.data}
+        return {"success": True, "data": response}
 
     @admins_only
     def patch(self, field_id):
@@ -265,16 +259,17 @@ class Field(Resource):
 
         req = request.get_json()
 
-        response = schema.load(req, session=db.session, instance=field)
-        if response.errors:
-            return {"success": False, "errors": response.errors}, 400
+        try:
+            response = schema.load(req, session=db.session, instance=field)
+        except ValidationError as err:
+            return {"success": False, "errors": err.messages}, 400
 
         db.session.commit()
 
-        response = schema.dump(response.data)
+        response = schema.dump(response)
         db.session.close()
 
-        return {"success": True, "data": response.data}
+        return {"success": True, "data": response}
 
     @admins_only
     def delete(self, field_id):

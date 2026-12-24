@@ -1,9 +1,10 @@
-from CTFd.models import ChallengeTopics, Topics, ma
+from CTFd.models import ChallengeTopics, Topics
+from CTFd.schemas.base import BaseSchema
 from CTFd.utils import string_types
 
 
-class TopicSchema(ma.ModelSchema):
-    class Meta:
+class TopicSchema(BaseSchema):
+    class Meta(BaseSchema.Meta):
         model = Topics
         include_fk = True
         dump_only = ("id",)
@@ -24,8 +25,8 @@ class TopicSchema(ma.ModelSchema):
         super(TopicSchema, self).__init__(*args, **kwargs)
 
 
-class ChallengeTopicSchema(ma.ModelSchema):
-    class Meta:
+class ChallengeTopicSchema(BaseSchema):
+    class Meta(BaseSchema.Meta):
         model = ChallengeTopics
         include_fk = True
         dump_only = ("id",)
