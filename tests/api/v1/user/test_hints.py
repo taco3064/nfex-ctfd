@@ -2,6 +2,7 @@
 # -*- coding: utf-8 -*-
 
 from freezegun import freeze_time
+from sqlalchemy import select
 
 from CTFd.models import Hints
 from CTFd.utils import set_config
@@ -201,7 +202,7 @@ def test_api_hints_accessible_public():
         gen_hint(
             app.db, chal.id, content="This is a private hint", cost=1, type="standard"
         )
-        hint = Hints.query.filter_by(id=3).first()
+        hint = app.db.session.scalars(select(Hints).filter_by(id=3).limit(1)).first()
         hint.requirements = {"prerequisites": [2]}
         app.db.session.commit()
 

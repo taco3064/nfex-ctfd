@@ -1,6 +1,8 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
+from sqlalchemy import select
+
 from CTFd.models import Awards
 from tests.helpers import (
     create_ctfd,
@@ -93,7 +95,9 @@ def test_api_awards_post_admin_teams_mode():
             # This should pass as we should auto determine the user's team
             assert r.status_code == 200
             assert r.get_json()["success"] is True
-            award = Awards.query.filter_by(id=1).first()
+            award = app.db.session.scalars(
+                select(Awards).filter_by(id=1).limit(1)
+            ).first()
             assert award.user_id == 3
             assert award.team_id == 1
     destroy_ctfd(app)

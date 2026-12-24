@@ -1,6 +1,8 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
+from sqlalchemy import func, select
+
 from CTFd.models import Fields, TeamFieldEntries, Teams, UserFieldEntries, Users
 from tests.helpers import (
     create_ctfd,
@@ -191,7 +193,9 @@ def test_api_self_fields_permissions():
             resp = r.get_json()
             assert len(resp["data"]["fields"]) == 2
 
-            field = Fields.query.filter_by(id=1).first()
+            field = app.db.session.scalars(
+                select(Fields).filter_by(id=1).limit(1)
+            ).first()
             field.public = True
             app.db.session.commit()
             r = user.get("/api/v1/users/me")
@@ -219,20 +223,38 @@ def test_partial_field_update():
                 },
             )
             assert r.status_code == 200
-            assert UserFieldEntries.query.count() == 2
+            assert (
+                app.db.session.scalar(
+                    select(func.count()).select_from(UserFieldEntries)
+                )
+                == 2
+            )
 
             r = user.patch(
                 "/api/v1/users/me",
                 json={"fields": [{"field_id": 2, "value": "NewCustomValue2"}]},
             )
             assert r.status_code == 200
-            assert UserFieldEntries.query.count() == 2
             assert (
-                UserFieldEntries.query.filter_by(field_id=1, user_id=2).first().value
+                app.db.session.scalar(
+                    select(func.count()).select_from(UserFieldEntries)
+                )
+                == 2
+            )
+            assert (
+                app.db.session.scalars(
+                    select(UserFieldEntries).filter_by(field_id=1, user_id=2).limit(1)
+                )
+                .first()
+                .value
                 == "CustomValue1"
             )
             assert (
-                UserFieldEntries.query.filter_by(field_id=2, user_id=2).first().value
+                app.db.session.scalars(
+                    select(UserFieldEntries).filter_by(field_id=2, user_id=2).limit(1)
+                )
+                .first()
+                .value
                 == "NewCustomValue2"
             )
 
@@ -242,13 +264,26 @@ def test_partial_field_update():
                 json={"fields": [{"field_id": 2, "value": "AdminNewCustomValue2"}]},
             )
             assert r.status_code == 200
-            assert UserFieldEntries.query.count() == 2
             assert (
-                UserFieldEntries.query.filter_by(field_id=1, user_id=2).first().value
+                app.db.session.scalar(
+                    select(func.count()).select_from(UserFieldEntries)
+                )
+                == 2
+            )
+            assert (
+                app.db.session.scalars(
+                    select(UserFieldEntries).filter_by(field_id=1, user_id=2).limit(1)
+                )
+                .first()
+                .value
                 == "CustomValue1"
             )
             assert (
-                UserFieldEntries.query.filter_by(field_id=2, user_id=2).first().value
+                app.db.session.scalars(
+                    select(UserFieldEntries).filter_by(field_id=2, user_id=2).limit(1)
+                )
+                .first()
+                .value
                 == "AdminNewCustomValue2"
             )
 
@@ -260,10 +295,10 @@ def test_api_team_self_fields_permissions():
     with app.app_context():
         register_user(app)
         team = gen_team(app.db)
-        user = Users.query.filter_by(id=2).first()
+        user = app.db.session.scalars(select(Users).filter_by(id=2).limit(1)).first()
         user.team_id = team.id
         app.db.session.commit()
-        team = Teams.query.filter_by(id=1).first()
+        team = app.db.session.scalars(select(Teams).filter_by(id=1).limit(1)).first()
         team.captain_id = 2
         app.db.session.commit()
 
@@ -317,14 +352,26 @@ def test_api_team_self_fields_permissions():
             }
             assert r.status_code == 400
             assert (
-                TeamFieldEntries.query.filter_by(id=1).first().value == "CustomValue1"
+                app.db.session.scalars(
+                    select(TeamFieldEntries).filter_by(id=1).limit(1)
+                )
+                .first()
+                .value
+                == "CustomValue1"
             )
             assert (
-                TeamFieldEntries.query.filter_by(id=2).first().value == "CustomValue2"
+                app.db.session.scalars(
+                    select(TeamFieldEntries).filter_by(id=2).limit(1)
+                )
+                .first()
+                .value
+                == "CustomValue2"
             )
 
             # After making the field public the user should see both fields
-            field = Fields.query.filter_by(id=1).first()
+            field = app.db.session.scalars(
+                select(Fields).filter_by(id=1).limit(1)
+            ).first()
             field.public = True
             app.db.session.commit()
             r = user.get("/api/v1/teams/me")
@@ -332,7 +379,9 @@ def test_api_team_self_fields_permissions():
             assert len(resp["data"]["fields"]) == 2
 
             # Captain should be able to edit their values after it's made editable
-            field = Fields.query.filter_by(id=1).first()
+            field = app.db.session.scalars(
+                select(Fields).filter_by(id=1).limit(1)
+            ).first()
             field.editable = True
             app.db.session.commit()
             r = user.patch(
@@ -347,11 +396,19 @@ def test_api_team_self_fields_permissions():
             print(r.get_json())
             assert r.status_code == 200
             assert (
-                TeamFieldEntries.query.filter_by(id=1).first().value
+                app.db.session.scalars(
+                    select(TeamFieldEntries).filter_by(id=1).limit(1)
+                )
+                .first()
+                .value
                 == "NewCustomValue1"
             )
             assert (
-                TeamFieldEntries.query.filter_by(id=2).first().value
+                app.db.session.scalars(
+                    select(TeamFieldEntries).filter_by(id=2).limit(1)
+                )
+                .first()
+                .value
                 == "NewCustomValue2"
             )
     destroy_ctfd(app)
@@ -362,9 +419,9 @@ def test_team_partial_field_update():
     with app.app_context():
         register_user(app)
         team = gen_team(app.db)
-        user = Users.query.filter_by(id=2).first()
+        user = app.db.session.scalars(select(Users).filter_by(id=2).limit(1)).first()
         user.team_id = team.id
-        team = Teams.query.filter_by(id=1).first()
+        team = app.db.session.scalars(select(Teams).filter_by(id=1).limit(1)).first()
         team.captain_id = 2
         app.db.session.commit()
 
@@ -382,20 +439,38 @@ def test_team_partial_field_update():
                 },
             )
             assert r.status_code == 200
-            assert TeamFieldEntries.query.count() == 2
+            assert (
+                app.db.session.scalar(
+                    select(func.count()).select_from(TeamFieldEntries)
+                )
+                == 2
+            )
 
             r = user.patch(
                 "/api/v1/teams/me",
                 json={"fields": [{"field_id": 2, "value": "NewCustomValue2"}]},
             )
             assert r.status_code == 200
-            assert TeamFieldEntries.query.count() == 2
             assert (
-                TeamFieldEntries.query.filter_by(field_id=1, team_id=1).first().value
+                app.db.session.scalar(
+                    select(func.count()).select_from(TeamFieldEntries)
+                )
+                == 2
+            )
+            assert (
+                app.db.session.scalars(
+                    select(TeamFieldEntries).filter_by(field_id=1, team_id=1).limit(1)
+                )
+                .first()
+                .value
                 == "CustomValue1"
             )
             assert (
-                TeamFieldEntries.query.filter_by(field_id=2, team_id=1).first().value
+                app.db.session.scalars(
+                    select(TeamFieldEntries).filter_by(field_id=2, team_id=1).limit(1)
+                )
+                .first()
+                .value
                 == "NewCustomValue2"
             )
 
@@ -405,13 +480,26 @@ def test_team_partial_field_update():
                 json={"fields": [{"field_id": 2, "value": "AdminNewCustomValue2"}]},
             )
             assert r.status_code == 200
-            assert TeamFieldEntries.query.count() == 2
             assert (
-                TeamFieldEntries.query.filter_by(field_id=1, team_id=1).first().value
+                app.db.session.scalar(
+                    select(func.count()).select_from(TeamFieldEntries)
+                )
+                == 2
+            )
+            assert (
+                app.db.session.scalars(
+                    select(TeamFieldEntries).filter_by(field_id=1, team_id=1).limit(1)
+                )
+                .first()
+                .value
                 == "CustomValue1"
             )
             assert (
-                TeamFieldEntries.query.filter_by(field_id=2, team_id=1).first().value
+                app.db.session.scalars(
+                    select(TeamFieldEntries).filter_by(field_id=2, team_id=1).limit(1)
+                )
+                .first()
+                .value
                 == "AdminNewCustomValue2"
             )
 

@@ -1,6 +1,8 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
+from sqlalchemy import func, select
+
 from CTFd.models import Awards, Solves, Submissions, Unlocks, Users
 from tests.helpers import (
     create_ctfd,
@@ -71,22 +73,62 @@ def test_api_removing_members_deletes_information():
         assert len(team.members) == 4
         app.db.session.commit()
 
-        user = Users.query.filter_by(id=2).first()
+        user = app.db.session.scalars(select(Users).filter_by(id=2).limit(1)).first()
         simulate_user_activity(app.db, user)
-        assert Solves.query.filter_by(user_id=2).count() == 1
-        assert Submissions.query.filter_by(user_id=2).count() == 6
-        assert Awards.query.filter_by(user_id=2).count() == 1
-        assert Unlocks.query.filter_by(user_id=2).count() == 1
+        assert (
+            app.db.session.scalar(
+                select(func.count()).select_from(Solves).filter_by(user_id=2)
+            )
+            == 1
+        )
+        assert (
+            app.db.session.scalar(
+                select(func.count()).select_from(Submissions).filter_by(user_id=2)
+            )
+            == 6
+        )
+        assert (
+            app.db.session.scalar(
+                select(func.count()).select_from(Awards).filter_by(user_id=2)
+            )
+            == 1
+        )
+        assert (
+            app.db.session.scalar(
+                select(func.count()).select_from(Unlocks).filter_by(user_id=2)
+            )
+            == 1
+        )
 
         with login_as_user(app, name="admin") as client:
             r = client.delete("/api/v1/teams/1/members", json={"user_id": 2})
             assert r.status_code == 200
 
-        user = Users.query.filter_by(id=2).first()
-        assert Solves.query.filter_by(user_id=2).count() == 0
-        assert Submissions.query.filter_by(user_id=2).count() == 0
-        assert Awards.query.filter_by(user_id=2).count() == 0
-        assert Unlocks.query.filter_by(user_id=2).count() == 0
+        user = app.db.session.scalars(select(Users).filter_by(id=2).limit(1)).first()
+        assert (
+            app.db.session.scalar(
+                select(func.count()).select_from(Solves).filter_by(user_id=2)
+            )
+            == 0
+        )
+        assert (
+            app.db.session.scalar(
+                select(func.count()).select_from(Submissions).filter_by(user_id=2)
+            )
+            == 0
+        )
+        assert (
+            app.db.session.scalar(
+                select(func.count()).select_from(Awards).filter_by(user_id=2)
+            )
+            == 0
+        )
+        assert (
+            app.db.session.scalar(
+                select(func.count()).select_from(Unlocks).filter_by(user_id=2)
+            )
+            == 0
+        )
     destroy_ctfd(app)
 
 

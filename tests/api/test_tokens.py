@@ -2,6 +2,8 @@ import datetime
 import os
 from io import BytesIO
 
+from sqlalchemy import func, select
+
 from CTFd.exceptions import UserNotFoundException, UserTokenExpiredException
 from CTFd.models import Files, Teams, Tokens, Users
 from CTFd.utils.security.auth import generate_user_token, lookup_user_token
@@ -15,7 +17,7 @@ def test_generate_user_token():
         token = generate_user_token(user, expiration=None)
         assert token.user_id == user.id
         assert token.expiration > datetime.datetime.utcnow()
-        assert Tokens.query.count() == 1
+        assert app.db.session.scalar(select(func.count()).select_from(Tokens)) == 1
     destroy_ctfd(app)
 
 
@@ -84,7 +86,7 @@ def test_token_api_file_upload():
     """Test that tokens can upload files with multipart/form-data content type"""
     app = create_ctfd()
     with app.app_context():
-        admin = Users.query.filter_by(id=1).first()
+        admin = app.db.session.scalars(select(Users).filter_by(id=1).limit(1)).first()
         token = generate_user_token(admin, expiration=None)
         with app.test_client() as client:
             headers = {"Authorization": "token " + token.value}
@@ -97,7 +99,7 @@ def test_token_api_file_upload():
                 },
             )
             assert r.status_code == 200
-            f = Files.query.filter_by(id=1).first()
+            f = app.db.session.scalars(select(Files).filter_by(id=1).limit(1)).first()
             filepath = os.path.join(app.config["UPLOAD_FOLDER"] + "/" + f.location)
             with open(filepath) as f:
                 assert f.read() == "test file content"
@@ -117,7 +119,9 @@ def test_banned_user_token_access():
             r = client.get("/api/v1/users/me", headers=headers, json="")
             assert r.status_code == 200
 
-        Users.query.filter_by(id=user.id).first().banned = True
+        app.db.session.scalars(
+            select(Users).filter_by(id=user.id).limit(1)
+        ).first().banned = True
         app.db.session.commit()
 
         with app.test_client() as client:
@@ -131,7 +135,9 @@ def test_banned_team_token_access():
     app = create_ctfd(user_mode="teams")
     with app.app_context():
         team = gen_team(app.db, name="team")
-        user = Users.query.filter_by(id=team.captain_id).first()
+        user = app.db.session.scalars(
+            select(Users).filter_by(id=team.captain_id).limit(1)
+        ).first()
         token = generate_user_token(user, expiration=None)
         headers = {"Authorization": "token " + token.value}
 
@@ -139,7 +145,9 @@ def test_banned_team_token_access():
             r = client.get("/api/v1/users/me", headers=headers, json="")
             assert r.status_code == 200
 
-        Teams.query.filter_by(id=team.id).first().banned = True
+        app.db.session.scalars(
+            select(Teams).filter_by(id=team.id).limit(1)
+        ).first().banned = True
         app.db.session.commit()
 
         with app.test_client() as client:

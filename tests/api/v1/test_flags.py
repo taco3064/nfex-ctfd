@@ -1,6 +1,8 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
+from sqlalchemy import select
+
 from CTFd.models import Flags
 from tests.helpers import (
     create_ctfd,
@@ -148,7 +150,9 @@ def test_flag_content_stripped_on_create_and_update():
 
             flag_id = data["id"]
 
-            f = Flags.query.filter_by(id=flag_id).first()
+            f = app.db.session.scalars(
+                select(Flags).filter_by(id=flag_id).limit(1)
+            ).first()
             assert f.content == "flag_with_spaces"
 
             # Update flag with whitespace
@@ -160,7 +164,9 @@ def test_flag_content_stripped_on_create_and_update():
             data = r.get_json()["data"]
             assert data["content"] == "updated_flag"
 
-            f = Flags.query.filter_by(id=flag_id).first()
+            f = app.db.session.scalars(
+                select(Flags).filter_by(id=flag_id).limit(1)
+            ).first()
             assert f.content == "updated_flag"
     destroy_ctfd(app)
 
@@ -186,7 +192,9 @@ def test_flag_content_stripped_on_create_and_update_regex():
 
             flag_id = data["id"]
 
-            f = Flags.query.filter_by(id=flag_id).first()
+            f = app.db.session.scalars(
+                select(Flags).filter_by(id=flag_id).limit(1)
+            ).first()
             assert f.content == "^flag\\d+$"
 
             # Update regex flag with whitespace
@@ -198,7 +206,9 @@ def test_flag_content_stripped_on_create_and_update_regex():
             data = r.get_json()["data"]
             assert data["content"] == "^updated_flag\\d+$"
 
-            f = Flags.query.filter_by(id=flag_id).first()
+            f = app.db.session.scalars(
+                select(Flags).filter_by(id=flag_id).limit(1)
+            ).first()
             assert f.content == "^updated_flag\\d+$"
 
 
@@ -224,7 +234,9 @@ def test_flag_content_not_stripped_on_other_types():
 
             flag_id = data["id"]
 
-            f = Flags.query.filter_by(id=flag_id).first()
+            f = app.db.session.scalars(
+                select(Flags).filter_by(id=flag_id).limit(1)
+            ).first()
             assert f.content == "   custom_flag   "
 
             # Update flag with whitespace
@@ -236,5 +248,7 @@ def test_flag_content_not_stripped_on_other_types():
             data = r.get_json()["data"]
             assert data["content"] == "   updated_custom_flag   "
 
-            f = Flags.query.filter_by(id=flag_id).first()
+            f = app.db.session.scalars(
+                select(Flags).filter_by(id=flag_id).limit(1)
+            ).first()
             assert f.content == "   updated_custom_flag   "

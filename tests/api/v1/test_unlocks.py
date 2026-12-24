@@ -5,6 +5,7 @@ from unittest.mock import patch
 
 import pytest
 from redis.exceptions import ConnectionError
+from sqlalchemy import func, select
 
 from CTFd.cache import cache, clear_challenges
 from CTFd.config import TestingConfig
@@ -38,7 +39,7 @@ def test_api_unlock_ignores_forged_ip():
             )
             assert r.status_code == 200
 
-            unlock = Unlocks.query.first()
+            unlock = app.db.session.scalars(select(Unlocks).limit(1)).first()
             assert unlock.ip == "203.0.113.10"
             assert r.get_json()["data"]["ip"] == "203.0.113.10"
     destroy_ctfd(app)
@@ -56,8 +57,8 @@ def test_api_unlock_hint_hidden_challenge():
             r = client.post("/api/v1/unlocks", json={"target": 1, "type": "hints"})
             assert r.status_code == 404
 
-        assert Unlocks.query.count() == 0
-        assert Awards.query.count() == 0
+        assert app.db.session.scalar(select(func.count()).select_from(Unlocks)) == 0
+        assert app.db.session.scalar(select(func.count()).select_from(Awards)) == 0
     destroy_ctfd(app)
 
 
@@ -77,15 +78,15 @@ def test_api_unlock_hint_challenge_prerequisites():
         with login_as_user(app) as client:
             r = client.post("/api/v1/unlocks", json={"target": 1, "type": "hints"})
             assert r.status_code == 403
-            assert Unlocks.query.count() == 0
-            assert Awards.query.count() == 0
+            assert app.db.session.scalar(select(func.count()).select_from(Unlocks)) == 0
+            assert app.db.session.scalar(select(func.count()).select_from(Awards)) == 0
 
             gen_solve(app.db, user_id=2, challenge_id=1)
             clear_challenges()
 
             r = client.post("/api/v1/unlocks", json={"target": 1, "type": "hints"})
             assert r.status_code == 200
-            assert Unlocks.query.count() == 1
+            assert app.db.session.scalar(select(func.count()).select_from(Unlocks)) == 1
     destroy_ctfd(app)
 
 
@@ -101,13 +102,13 @@ def test_api_unlock_hint_prerequisites():
         with login_as_user(app) as client:
             r = client.post("/api/v1/unlocks", json={"target": 2, "type": "hints"})
             assert r.status_code == 403
-            assert Unlocks.query.count() == 0
+            assert app.db.session.scalar(select(func.count()).select_from(Unlocks)) == 0
 
             r = client.post("/api/v1/unlocks", json={"target": 1, "type": "hints"})
             assert r.status_code == 200
             r = client.post("/api/v1/unlocks", json={"target": 2, "type": "hints"})
             assert r.status_code == 200
-            assert Unlocks.query.count() == 2
+            assert app.db.session.scalar(select(func.count()).select_from(Unlocks)) == 2
     destroy_ctfd(app)
 
 
@@ -123,7 +124,7 @@ def test_api_unlock_solution_hidden_challenge():
             r = client.post("/api/v1/unlocks", json={"target": 1, "type": "solutions"})
             assert r.status_code == 404
 
-        assert Unlocks.query.count() == 0
+        assert app.db.session.scalar(select(func.count()).select_from(Unlocks)) == 0
     destroy_ctfd(app)
 
 
@@ -159,7 +160,7 @@ def test_api_unlock_invalid_request():
                 r = client.post("/api/v1/unlocks", json=data)
                 assert r.status_code == 400
 
-        assert Unlocks.query.count() == 0
+        assert app.db.session.scalar(select(func.count()).select_from(Unlocks)) == 0
     destroy_ctfd(app)
 
 
@@ -176,12 +177,12 @@ def test_api_unlock_locked_while_another_unlock_is_processed():
             r = client.post("/api/v1/unlocks", json={"target": 1, "type": "hints"})
             assert r.status_code == 403
             assert r.get_json()["success"] is False
-            assert Unlocks.query.count() == 0
+            assert app.db.session.scalar(select(func.count()).select_from(Unlocks)) == 0
 
             cache.delete("unlock_lock_2")
             r = client.post("/api/v1/unlocks", json={"target": 1, "type": "hints"})
             assert r.status_code == 200
-            assert Unlocks.query.count() == 1
+            assert app.db.session.scalar(select(func.count()).select_from(Unlocks)) == 1
             # Lock is released after the unlock is processed
             assert cache.get("unlock_lock_2") is None
     destroy_ctfd(app)
@@ -226,7 +227,11 @@ def test_api_unlock_hints_race(same_hint, points):
                 gen_hint(app.db, challenge_id=1, cost=10).id
                 for _ in range(worker_count)
             ]
-        user_id = Users.query.filter_by(name="user").first().id
+        user_id = (
+            app.db.session.scalars(select(Users).filter_by(name="user").limit(1))
+            .first()
+            .id
+        )
         gen_award(app.db, user_id=user_id, value=points)
 
         session_cookie = client.get_cookie("session").value
@@ -263,10 +268,17 @@ def test_api_unlock_hints_race(same_hint, points):
         # Exactly one unlock goes through and is paid for exactly once
         assert statuses.count(200) == 1
         assert statuses.count(400) == worker_count - 1
-        assert Unlocks.query.count() == 1
-        assert Awards.query.filter(Awards.value < 0).count() == 1
+        assert app.db.session.scalar(select(func.count()).select_from(Unlocks)) == 1
+        assert (
+            app.db.session.scalar(
+                select(func.count()).select_from(Awards).where(Awards.value < 0)
+            )
+            == 1
+        )
         app.db.session.expire_all()
-        user = Users.query.filter_by(id=user_id).first()
+        user = app.db.session.scalars(
+            select(Users).filter_by(id=user_id).limit(1)
+        ).first()
         assert user.get_score(admin=True) == points - 10
     destroy_ctfd(app)
 
@@ -292,7 +304,11 @@ def test_api_unlock_sees_unlocks_committed_before_acquiring_lock(same_hint, poin
         gen_challenge(app.db)
         first = gen_hint(app.db, challenge_id=1, cost=10).id
         second = first if same_hint else gen_hint(app.db, challenge_id=1, cost=10).id
-        user_id = Users.query.filter_by(name="user").first().id
+        user_id = (
+            app.db.session.scalars(select(Users).filter_by(name="user").limit(1))
+            .first()
+            .id
+        )
         gen_award(app.db, user_id=user_id, value=points)
 
         def previous_lock_holder():
@@ -320,8 +336,13 @@ def test_api_unlock_sees_unlocks_committed_before_acquiring_lock(same_hint, poin
                 )
             assert r.status_code == 400
 
-        assert Unlocks.query.count() == 1
-        assert Awards.query.filter(Awards.value < 0).count() == 1
+        assert app.db.session.scalar(select(func.count()).select_from(Unlocks)) == 1
+        assert (
+            app.db.session.scalar(
+                select(func.count()).select_from(Awards).where(Awards.value < 0)
+            )
+            == 1
+        )
     destroy_ctfd(app)
 
 
@@ -340,5 +361,5 @@ def test_api_unlock_teams_mode_requires_team():
                     "/api/v1/unlocks", json={"target": target, "type": "hints"}
                 )
                 assert r.status_code == 403
-            assert Unlocks.query.count() == 0
+            assert app.db.session.scalar(select(func.count()).select_from(Unlocks)) == 0
     destroy_ctfd(app)

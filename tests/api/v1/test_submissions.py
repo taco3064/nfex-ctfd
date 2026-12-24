@@ -3,6 +3,8 @@
 
 import datetime
 
+from sqlalchemy import func, select
+
 from CTFd.models import Discards, Fails, Partials, Solves
 from tests.helpers import (
     create_ctfd,
@@ -106,13 +108,15 @@ def test_api_submission_patch_correct():
         register_user(app)
         gen_challenge(app.db)
         gen_fail(app.db, challenge_id=1, user_id=2)
-        assert Solves.query.count() == 0
+        assert app.db.session.scalar(select(func.count()).select_from(Solves)) == 0
         with login_as_user(app, "admin") as client:
             r = client.patch("/api/v1/submissions/1", json={"type": "correct"})
             assert r.status_code == 200
-            assert Fails.query.count() == 0
-            assert Solves.query.count() == 1
-            assert Discards.query.count() == 1
+            assert app.db.session.scalar(select(func.count()).select_from(Fails)) == 0
+            assert app.db.session.scalar(select(func.count()).select_from(Solves)) == 1
+            assert (
+                app.db.session.scalar(select(func.count()).select_from(Discards)) == 1
+            )
     destroy_ctfd(app)
 
 
@@ -124,15 +128,17 @@ def test_api_submission_patch_correct_with_existing_solve_fails():
         gen_challenge(app.db)
         gen_fail(app.db, challenge_id=1, user_id=2)
         gen_solve(app.db, challenge_id=1, user_id=2)
-        assert Solves.query.count() == 1
+        assert app.db.session.scalar(select(func.count()).select_from(Solves)) == 1
         with login_as_user(app, "admin") as client:
             r = client.patch("/api/v1/submissions/1", json={"type": "correct"})
             data = r.get_json()
             assert r.status_code == 400
             assert data["success"] is False
-            assert Solves.query.count() == 1
-            assert Fails.query.count() == 1
-            assert Discards.query.count() == 0
+            assert app.db.session.scalar(select(func.count()).select_from(Solves)) == 1
+            assert app.db.session.scalar(select(func.count()).select_from(Fails)) == 1
+            assert (
+                app.db.session.scalar(select(func.count()).select_from(Discards)) == 0
+            )
     destroy_ctfd(app)
 
 
@@ -200,13 +206,15 @@ def test_api_submission_patch_incorrect():
         partial.date = datetime.datetime.utcnow()
         app.db.session.add(partial)
         app.db.session.commit()
-        assert Partials.query.count() == 1
-        assert Fails.query.count() == 0
+        assert app.db.session.scalar(select(func.count()).select_from(Partials)) == 1
+        assert app.db.session.scalar(select(func.count()).select_from(Fails)) == 0
         with login_as_user(app, "admin") as client:
             r = client.patch("/api/v1/submissions/1", json={"type": "incorrect"})
             assert r.status_code == 200
-            assert Partials.query.count() == 0
-            assert Fails.query.count() == 1
+            assert (
+                app.db.session.scalar(select(func.count()).select_from(Partials)) == 0
+            )
+            assert app.db.session.scalar(select(func.count()).select_from(Fails)) == 1
     destroy_ctfd(app)
 
 
@@ -226,13 +234,15 @@ def test_api_submission_patch_incorrect_from_discard():
         discard.date = datetime.datetime.utcnow()
         app.db.session.add(discard)
         app.db.session.commit()
-        assert Discards.query.count() == 1
-        assert Fails.query.count() == 0
+        assert app.db.session.scalar(select(func.count()).select_from(Discards)) == 1
+        assert app.db.session.scalar(select(func.count()).select_from(Fails)) == 0
         with login_as_user(app, "admin") as client:
             r = client.patch("/api/v1/submissions/1", json={"type": "incorrect"})
             assert r.status_code == 200
-            assert Discards.query.count() == 0
-            assert Fails.query.count() == 1
+            assert (
+                app.db.session.scalar(select(func.count()).select_from(Discards)) == 0
+            )
+            assert app.db.session.scalar(select(func.count()).select_from(Fails)) == 1
     destroy_ctfd(app)
 
 

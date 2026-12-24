@@ -1,6 +1,8 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
+from sqlalchemy import select
+
 from CTFd.models import Users
 from CTFd.utils import set_config
 from tests.helpers import (
@@ -17,7 +19,7 @@ def test_api_user_place_score_hidden_if_scores_hidden():
     app = create_ctfd()
     with app.app_context():
         register_user(app)
-        user = Users.query.filter_by(id=2).first()
+        user = app.db.session.scalars(select(Users).filter_by(id=2).limit(1)).first()
         simulate_user_activity(app.db, user=user)
 
         with login_as_user(app, name="user") as client:
@@ -58,7 +60,7 @@ def test_api_public_user_place_score_hidden_if_scores_hidden():
     app = create_ctfd()
     with app.app_context():
         register_user(app)
-        user = Users.query.filter_by(id=2).first()
+        user = app.db.session.scalars(select(Users).filter_by(id=2).limit(1)).first()
         simulate_user_activity(app.db, user=user)
 
         with login_as_user(app, name="user") as client:

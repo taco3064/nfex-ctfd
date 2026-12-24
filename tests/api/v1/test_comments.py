@@ -1,6 +1,8 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
+from sqlalchemy import func, select
+
 from CTFd.models import Comments
 from tests.helpers import (
     create_ctfd,
@@ -97,12 +99,16 @@ def test_api_delete_comments():
                 author_id=1,
                 challenge_id=1,
             )
-            assert Comments.query.count() == 1
+            assert (
+                app.db.session.scalar(select(func.count()).select_from(Comments)) == 1
+            )
 
             # Check that the comment can be deleted
             r = admin.delete("/api/v1/comments/1", json="")
             assert r.status_code == 200
             resp = r.get_json()
-            assert Comments.query.count() == 0
+            assert (
+                app.db.session.scalar(select(func.count()).select_from(Comments)) == 0
+            )
             assert resp["success"] is True
     destroy_ctfd(app)

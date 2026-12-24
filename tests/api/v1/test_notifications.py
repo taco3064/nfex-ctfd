@@ -1,6 +1,8 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
+from sqlalchemy import func, select
+
 from CTFd.models import Notifications
 from tests.helpers import (
     create_ctfd,
@@ -57,12 +59,16 @@ def test_api_delete_notifications_by_admin():
     with app.app_context():
         gen_challenge(app.db)
         gen_notification(app.db)
-        assert Notifications.query.count() == 1
+        assert (
+            app.db.session.scalar(select(func.count()).select_from(Notifications)) == 1
+        )
         with login_as_user(app, name="admin") as client:
             r = client.delete("/api/v1/notifications/1", json="")
             assert r.status_code == 200
             assert r.get_json()["success"] is True
-        assert Notifications.query.count() == 0
+        assert (
+            app.db.session.scalar(select(func.count()).select_from(Notifications)) == 0
+        )
     destroy_ctfd(app)
 
 
@@ -73,9 +79,13 @@ def test_api_delete_notifications_by_user():
         register_user(app)
         gen_challenge(app.db)
         gen_notification(app.db)
-        assert Notifications.query.count() == 1
+        assert (
+            app.db.session.scalar(select(func.count()).select_from(Notifications)) == 1
+        )
         with login_as_user(app) as client:
             r = client.delete("/api/v1/notifications/1", json="")
             assert r.status_code == 403
-        assert Notifications.query.count() == 1
+        assert (
+            app.db.session.scalar(select(func.count()).select_from(Notifications)) == 1
+        )
     destroy_ctfd(app)

@@ -4,6 +4,7 @@ import datetime
 from unittest.mock import patch
 
 from freezegun import freeze_time
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
 from CTFd.exceptions.challenges import ChallengeSolveException
@@ -130,7 +131,7 @@ def test_api_challenges_get_admin():
     with app.app_context():
         gen_challenge(app.db)
         # Admin does not have a team but should still be able to see challenges
-        user = Users.query.filter_by(id=1).first()
+        user = app.db.session.scalars(select(Users).filter_by(id=1).limit(1)).first()
         assert user.team_id is None
         with login_as_user(app, "admin") as admin:
             r = admin.get("/api/v1/challenges", json="")
@@ -445,7 +446,7 @@ def test_api_challenges_get_solve_count_banned_user():
         # Ban the user
         with login_as_user(app, name="admin") as client:
             r = client.patch("/api/v1/users/2", json={"banned": True})
-        assert Users.query.get(2).banned == True
+        assert app.db.session.get(Users, 2).banned == True
 
         with app.test_client() as client:
             # Confirm solve count is `0` despite the banned user having solved
@@ -877,7 +878,7 @@ def test_api_challenge_get_solve_count_banned_user():
         # Ban the user
         with login_as_user(app, name="admin") as client:
             r = client.patch("/api/v1/users/2", json={"banned": True})
-        assert Users.query.get(2).banned == True
+        assert app.db.session.get(Users, 2).banned == True
 
         # Confirm solve count is `0` despite the banned user having solved
         with app.test_client() as client:
@@ -935,17 +936,29 @@ def test_api_challenge_max_attempts_rejects_null_and_negative():
             )
             assert r.status_code == 400
             assert "max_attempts" in r.get_json()["errors"]
-            assert Challenges.query.count() == 1
+            assert (
+                app.db.session.scalar(select(func.count()).select_from(Challenges)) == 1
+            )
 
             r = client.patch("/api/v1/challenges/1", json={"max_attempts": None})
             assert r.status_code == 400
             assert "max_attempts" in r.get_json()["errors"]
-            assert Challenges.query.filter_by(id=1).first().max_attempts == 0
+            assert (
+                app.db.session.scalars(select(Challenges).filter_by(id=1).limit(1))
+                .first()
+                .max_attempts
+                == 0
+            )
 
             r = client.patch("/api/v1/challenges/1", json={"max_attempts": -1})
             assert r.status_code == 400
             assert "max_attempts" in r.get_json()["errors"]
-            assert Challenges.query.filter_by(id=1).first().max_attempts == 0
+            assert (
+                app.db.session.scalars(select(Challenges).filter_by(id=1).limit(1))
+                .first()
+                .max_attempts
+                == 0
+            )
 
             r = client.patch("/api/v1/challenges/1", json={"max_attempts": 0})
             assert r.status_code == 200
@@ -989,7 +1002,9 @@ def test_api_challenge_with_properties_delete_admin():
         gen_tag(app.db, challenge_id=challenge.id)
         gen_flag(app.db, challenge_id=challenge.id)
 
-        challenge = Challenges.query.filter_by(id=1).first()
+        challenge = app.db.session.scalars(
+            select(Challenges).filter_by(id=1).limit(1)
+        ).first()
         assert len(challenge.hints) == 1
         assert len(challenge.tags) == 1
         assert len(challenge.flags) == 1
@@ -999,9 +1014,9 @@ def test_api_challenge_with_properties_delete_admin():
             assert r.status_code == 200
             assert r.get_json().get("data") is None
 
-        assert Tags.query.count() == 0
-        assert Hints.query.count() == 0
-        assert Flags.query.count() == 0
+        assert app.db.session.scalar(select(func.count()).select_from(Tags)) == 0
+        assert app.db.session.scalar(select(func.count()).select_from(Hints)) == 0
+        assert app.db.session.scalar(select(func.count()).select_from(Flags)) == 0
 
     destroy_ctfd(app)
 
@@ -1062,7 +1077,7 @@ def test_api_challenge_attempt_post_private():
         gen_flag(app.db, challenge_id)
         register_user(app)
         team_id = gen_team(app.db).id
-        user = Users.query.filter_by(id=2).first()
+        user = app.db.session.scalars(select(Users).filter_by(id=2).limit(1)).first()
         user.team_id = team_id
         app.db.session.commit()
         with login_as_user(app) as client:
@@ -1219,7 +1234,7 @@ def test_api_challenge_get_solves_ctf_frozen():
             # Challenge 2 has 1 solve
 
             # There should now be two solves assigned to the same user.
-            assert Solves.query.count() == 3
+            assert app.db.session.scalar(select(func.count()).select_from(Solves)) == 3
 
             client = login_as_user(app, name="user2")
 
@@ -1367,7 +1382,7 @@ def test_api_challenge_solves_returns_correct_data():
         register_user(app)
         client = login_as_user(app)
         team = gen_team(app.db)
-        user = Users.query.filter_by(id=2).first()
+        user = app.db.session.scalars(select(Users).filter_by(id=2).limit(1)).first()
         user.team_id = team.id
         app.db.session.commit()
         chal = gen_challenge(app.db)
@@ -1524,11 +1539,15 @@ def test_api_challenge_tracking_first_open_only():
         register_user(app)
 
         # Initially, no tracking entries should exist
-        tracking_count = Tracking.query.filter_by(
-            user_id=2,  # testuser has id 2 (admin is id 1)
-            type="challenges.open",
-            target=1,  # challenge id 1
-        ).count()
+        tracking_count = app.db.session.scalar(
+            select(func.count())
+            .select_from(Tracking)
+            .filter_by(
+                user_id=2,  # testuser has id 2 (admin is id 1)
+                type="challenges.open",
+                target=1,  # challenge id 1
+            )
+        )
         assert tracking_count == 0
 
         with login_as_user(app) as client:
@@ -1537,9 +1556,11 @@ def test_api_challenge_tracking_first_open_only():
             assert r.status_code == 200
 
             # Check that tracking entry was created
-            tracking_count = Tracking.query.filter_by(
-                user_id=2, type="challenges.open", target=1
-            ).count()
+            tracking_count = app.db.session.scalar(
+                select(func.count())
+                .select_from(Tracking)
+                .filter_by(user_id=2, type="challenges.open", target=1)
+            )
             # First challenge open should create tracking entry
             assert tracking_count == 1
 
@@ -1548,9 +1569,11 @@ def test_api_challenge_tracking_first_open_only():
             assert r.status_code == 200
 
             # Check that tracking entry count is still 1
-            tracking_count = Tracking.query.filter_by(
-                user_id=2, type="challenges.open", target=1
-            ).count()
+            tracking_count = app.db.session.scalar(
+                select(func.count())
+                .select_from(Tracking)
+                .filter_by(user_id=2, type="challenges.open", target=1)
+            )
             # Subsequent challenge opens should not create additional tracking entries
             assert tracking_count == 1
 
@@ -1558,9 +1581,11 @@ def test_api_challenge_tracking_first_open_only():
             r = client.get("/api/v1/challenges/1")
             assert r.status_code == 200
 
-            tracking_count = Tracking.query.filter_by(
-                user_id=2, type="challenges.open", target=1
-            ).count()
+            tracking_count = app.db.session.scalar(
+                select(func.count())
+                .select_from(Tracking)
+                .filter_by(user_id=2, type="challenges.open", target=1)
+            )
             # Multiple opens should still only have one tracking entry
             assert tracking_count == 1
 
@@ -1636,7 +1661,7 @@ def test_api_challenges_scheduled_at_attempt_blocked():
                 json={"challenge_id": chal_id, "submission": "flag"},
             )
             assert r.status_code == 404
-            assert Solves.query.count() == 0
+            assert app.db.session.scalar(select(func.count()).select_from(Solves)) == 0
     destroy_ctfd(app)
 
 
@@ -1671,7 +1696,9 @@ def test_api_challenges_scheduled_at_admin_update_roundtrip():
                 json={"scheduled_at": "2031-06-15T12:00:00"},
             )
             assert r.status_code == 200
-            chal = Challenges.query.filter_by(id=chal_id).first()
+            chal = app.db.session.scalars(
+                select(Challenges).filter_by(id=chal_id).limit(1)
+            ).first()
             assert chal.scheduled_at == datetime.datetime(2031, 6, 15, 12, 0, 0)
 
             r = admin.patch(
@@ -1679,7 +1706,9 @@ def test_api_challenges_scheduled_at_admin_update_roundtrip():
                 json={"scheduled_at": None},
             )
             assert r.status_code == 200
-            chal = Challenges.query.filter_by(id=chal_id).first()
+            chal = app.db.session.scalars(
+                select(Challenges).filter_by(id=chal_id).limit(1)
+            ).first()
             assert chal.scheduled_at is None
     destroy_ctfd(app)
 
@@ -1696,7 +1725,9 @@ def test_api_challenges_scheduled_at_tz_aware_normalized_to_utc():
                 json={"scheduled_at": "2031-06-15T14:00:00+02:00"},
             )
             assert r.status_code == 200
-            chal = Challenges.query.filter_by(id=chal_id).first()
+            chal = app.db.session.scalars(
+                select(Challenges).filter_by(id=chal_id).limit(1)
+            ).first()
             assert chal.scheduled_at == datetime.datetime(2031, 6, 15, 12, 0, 0)
             assert chal.scheduled_at.tzinfo is None
 
@@ -1705,7 +1736,9 @@ def test_api_challenges_scheduled_at_tz_aware_normalized_to_utc():
                 json={"scheduled_at": "2031-06-15T12:00:00.000Z"},
             )
             assert r.status_code == 200
-            chal = Challenges.query.filter_by(id=chal_id).first()
+            chal = app.db.session.scalars(
+                select(Challenges).filter_by(id=chal_id).limit(1)
+            ).first()
             assert chal.scheduled_at == datetime.datetime(2031, 6, 15, 12, 0, 0)
             assert chal.scheduled_at.tzinfo is None
     destroy_ctfd(app)
@@ -1746,7 +1779,9 @@ def test_api_challenges_scheduled_at_update_for_every_challenge_type():
                 )
                 assert r.status_code == 200
 
-                chal = Challenges.query.filter_by(id=chal_id).first()
+                chal = app.db.session.scalars(
+                    select(Challenges).filter_by(id=chal_id).limit(1)
+                ).first()
                 assert chal.scheduled_at == datetime.datetime(2031, 6, 15, 12, 0, 0)
                 assert chal.scheduled_at.tzinfo is None
 
@@ -1756,7 +1791,9 @@ def test_api_challenges_scheduled_at_update_for_every_challenge_type():
                 )
                 assert r.status_code == 200
 
-                chal = Challenges.query.filter_by(id=chal_id).first()
+                chal = app.db.session.scalars(
+                    select(Challenges).filter_by(id=chal_id).limit(1)
+                ).first()
                 assert chal.scheduled_at == datetime.datetime(2031, 6, 15, 12, 0, 0)
 
                 r = admin.patch(
@@ -1765,7 +1802,9 @@ def test_api_challenges_scheduled_at_update_for_every_challenge_type():
                 )
                 assert r.status_code == 200
 
-                chal = Challenges.query.filter_by(id=chal_id).first()
+                chal = app.db.session.scalars(
+                    select(Challenges).filter_by(id=chal_id).limit(1)
+                ).first()
                 assert chal.scheduled_at is None
     destroy_ctfd(app)
 
@@ -1802,7 +1841,9 @@ def test_api_challenges_scheduled_at_invalid_for_every_challenge_type():
                 assert r.status_code in (400, 500)
 
                 app.db.session.rollback()
-                chal = Challenges.query.filter_by(id=chal_id).first()
+                chal = app.db.session.scalars(
+                    select(Challenges).filter_by(id=chal_id).limit(1)
+                ).first()
                 assert chal.scheduled_at is None
     destroy_ctfd(app)
 

@@ -2,6 +2,8 @@
 
 from datetime import datetime
 
+from sqlalchemy import select
+
 from CTFd.cache import clear_challenges, clear_ratings, clear_standings
 from CTFd.models import Solves, db
 from tests.api.v1.contract.shapes import create_contract_ctfd
@@ -91,7 +93,9 @@ def test_time_formats():
             other: datetime(2017, 10, 5, 3, 4, 6, 123456),
         }
         for solve_id, date in stored.items():
-            Solves.query.filter_by(id=solve_id).first().date = date
+            db.session.scalars(
+                select(Solves).filter_by(id=solve_id).limit(1)
+            ).first().date = date
         db.session.commit()
         clear_standings()
         clear_challenges()

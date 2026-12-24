@@ -1,6 +1,8 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
+from sqlalchemy import func, select
+
 from CTFd.models import Hints, Unlocks
 from tests.helpers import (
     create_ctfd,
@@ -21,7 +23,7 @@ def test_api_hint_get_non_admin():
             """Can the users get /api/v1/hints if not admin"""
             r = client.get("/api/v1/hints", json="")
             assert r.status_code == 403
-            assert Hints.query.count() == 0
+            assert app.db.session.scalar(select(func.count()).select_from(Hints)) == 0
 
             # test_api_hint_post_non_admin
             """Can the users post /api/v1/hints if not admin"""
@@ -50,7 +52,7 @@ def test_api_hint_post_admin():
                 "/api/v1/hints", json={"content": "hint", "cost": "1", "challenge": 1}
             )
             assert r.status_code == 200
-            assert Hints.query.count() == 1
+            assert app.db.session.scalar(select(func.count()).select_from(Hints)) == 1
     destroy_ctfd(app)
 
 
@@ -165,7 +167,7 @@ def test_api_hint_unlock_stores_ip():
             )
             assert r.status_code == 200
 
-            unlock = Unlocks.query.first()
+            unlock = app.db.session.scalars(select(Unlocks).limit(1)).first()
             assert unlock.ip == "203.0.113.10"
             assert r.get_json()["data"]["ip"] == "203.0.113.10"
     destroy_ctfd(app)

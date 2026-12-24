@@ -108,7 +108,7 @@ def test_api_challenges_challenge_with_requirements_hidden_user():
         chal_id = chal_obj.id
         # Create a new user which will solve the prerequisite and hide them
         register_user(app)
-        Users.query.get(2).hidden = True
+        app.db.session.get(Users, 2).hidden = True
         app.db.session.commit()
         # Confirm that only the prerequisite challenge is listed initially
         with login_as_user(app) as client:
@@ -138,7 +138,7 @@ def test_api_challenges_challenge_with_requirements_banned_user():
         app.db.session.commit()
         # Create a new user which will solve the prerequisite and ban them
         register_user(app)
-        Users.query.get(2).banned = True
+        app.db.session.get(Users, 2).banned = True
         app.db.session.commit()
         # Generate a solve just in case and confirm the API 403s
         gen_solve(app.db, user_id=2, challenge_id=prereq_id)

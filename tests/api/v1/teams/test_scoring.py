@@ -1,6 +1,8 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
+from sqlalchemy import select
+
 from CTFd.models import Users
 from CTFd.utils import set_config
 from tests.helpers import create_ctfd, destroy_ctfd, gen_award, gen_team, login_as_user
@@ -15,7 +17,7 @@ def test_api_team_place_score_hidden_if_scores_hidden():
 
         gen_award(app.db, user_id=2, team_id=1)
 
-        u = Users.query.filter_by(id=2).first()
+        u = app.db.session.scalars(select(Users).filter_by(id=2).limit(1)).first()
 
         with login_as_user(app, name=u.name) as client:
             r = client.get("/api/v1/teams/me", json="")
@@ -60,7 +62,7 @@ def test_api_public_team_place_score_hidden_if_scores_hidden():
 
         gen_award(app.db, user_id=2, team_id=1)
 
-        u = Users.query.filter_by(id=2).first()
+        u = app.db.session.scalars(select(Users).filter_by(id=2).limit(1)).first()
 
         with login_as_user(app, name=u.name) as client:
             r = client.get("/api/v1/teams/1", json="")

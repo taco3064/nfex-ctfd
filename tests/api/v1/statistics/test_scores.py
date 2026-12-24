@@ -1,6 +1,8 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
+from sqlalchemy import select
+
 from CTFd.models import Users
 from tests.helpers import (
     create_ctfd,
@@ -23,7 +25,9 @@ def test_api_statistics_score_distribution():
 
         # Add user data
         register_user(app)
-        user = Users.query.filter_by(email="user@examplectf.com").first()
+        user = app.db.session.scalars(
+            select(Users).filter_by(email="user@examplectf.com").limit(1)
+        ).first()
         simulate_user_activity(app.db, user=user)
 
         # Test again

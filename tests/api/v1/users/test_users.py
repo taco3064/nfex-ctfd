@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
-from sqlalchemy import text
+from sqlalchemy import select, text
 
 from CTFd.models import Users, db
 from CTFd.utils.crypto import verify_password
@@ -64,7 +64,9 @@ def test_api_user_can_update_password_if_none_not_if_set():
         # Create a user with a null password. Use raw SQL to bypass SQLAlchemy validates
         register_user(app, name="testuser", email="user@examplectf.com")
         db.session.execute(text("UPDATE users SET password=NULL WHERE name='testuser'"))
-        user = Users.query.filter_by(name="testuser").first()
+        user = db.session.scalars(
+            select(Users).filter_by(name="testuser").limit(1)
+        ).first()
         db.session.commit()
         assert user.password is None
 
@@ -76,14 +78,18 @@ def test_api_user_can_update_password_if_none_not_if_set():
             assert r.status_code == 200
 
             # Test that user can change password
-            user = Users.query.filter_by(name="testuser").first()
+            user = db.session.scalars(
+                select(Users).filter_by(name="testuser").limit(1)
+            ).first()
             assert user.password is None
             data = {"password": "12345", "confirm": "password"}
             r = client.patch("/api/v1/users/me", json=data)
             assert r.status_code == 200
 
             # Verify password is now set
-            user = Users.query.filter_by(name="testuser").first()
+            user = db.session.scalars(
+                select(Users).filter_by(name="testuser").limit(1)
+            ).first()
             assert verify_password(plaintext="12345", ciphertext=user.password)
 
             # Verify that password cannot be changed
@@ -100,14 +106,18 @@ def test_api_user_can_update_password_if_none_not_if_set():
                 email="user2@examplectf.com",
                 password="testinguser",
             )
-            testuser = Users.query.filter_by(name="testuser2").first()
+            testuser = db.session.scalars(
+                select(Users).filter_by(name="testuser2").limit(1)
+            ).first()
             assert verify_password(
                 plaintext="testinguser", ciphertext=testuser.password
             )
             data = {"password": "password", "confirm": "password"}
             r = client.patch("/api/v1/users/3", json=data)
             assert r.status_code == 403
-            testuser = Users.query.filter_by(name="testuser2").first()
+            testuser = db.session.scalars(
+                select(Users).filter_by(name="testuser2").limit(1)
+            ).first()
             assert verify_password(
                 plaintext="testinguser", ciphertext=testuser.password
             )
