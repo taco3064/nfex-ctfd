@@ -106,21 +106,44 @@ REGISTRATION_VISIBILITY = [
 THEMES = select(
     [("core", "core"), ("core-deprecated", "core-deprecated")], "core", required=None
 )
-# Also checked apart: plugins may add tables to these
+# Every CSV export and core table. Also checked apart: plugins may add more tables
 TABLES = select(
     pairs(
         "scoreboard",
         "scoreboard-admin",
         "users+fields",
+        "users+teams+fields",
         "teams+fields",
         "teams+members+fields",
+        "notifications",
+        "pages",
+        "challenges",
+        "hints",
+        "awards",
+        "tags",
+        "topics",
+        "challenge_topics",
+        "solutions",
+        "files",
+        "flags",
         "users",
         "teams",
-        "challenges",
         "submissions",
         "solves",
-        "awards",
+        "unlocks",
+        "tracking",
         "config",
+        "tokens",
+        "comments",
+        "fields",
+        "field_entries",
+        "brackets",
+        "audiences",
+        "audience_members",
+        "modules",
+        "module_audience_access",
+        "module_challenges",
+        "ratings",
     )
 )
 ICONS = [
