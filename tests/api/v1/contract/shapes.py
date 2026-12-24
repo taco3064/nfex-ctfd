@@ -252,7 +252,8 @@ def _fill(app, user_mode):
     module = gen_module(app.db, description="description")
     gen_audience_member(app.db, audience.id, user_id=player.id, team_id=team_id)
     gen_module_audience_access(app.db, module.id, audience.id)
-    # Visitors are in no audience, so the challenge they can read in full stays out
+    # Visitors are in no audience and cannot read a challenge in a module. The module
+    # goes on the unsolved challenge, so that a visitor can still read the solved one.
     unsolved.modules.append(module)
     _save(unsolved)
     ids.update(audience=audience.id, module=module.id)
