@@ -35,5 +35,6 @@ exec gunicorn 'CTFd:create_app()' \
     --workers $WORKERS \
     --worker-tmp-dir "$WORKER_TEMP_DIR" \
     --worker-class "$WORKER_CLASS" \
+    --no-control-socket \
     --access-logfile "$ACCESS_LOG" \
     --error-logfile "$ERROR_LOG"
