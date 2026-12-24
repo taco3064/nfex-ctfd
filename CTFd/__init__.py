@@ -14,7 +14,6 @@ from jinja2 import FileSystemLoader
 from jinja2.sandbox import SandboxedEnvironment
 from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.utils import safe_join
-from werkzeug.wsgi import get_host
 
 import CTFd.utils.config
 from CTFd import utils
@@ -47,48 +46,6 @@ class CTFdRequest(Request):
         e.g. /subdirectory/path/route vs /path/route
         """
         self.path = self.script_root + self.path
-
-
-class CTFdFlask(Flask):
-    def __init__(self, *args, **kwargs):
-        """Overriden Jinja constructor setting a custom jinja_environment"""
-        self.jinja_environment = SandboxedBaseEnvironment
-        self.session_interface = CachingSessionInterface(key_prefix="session")
-        self.request_class = CTFdRequest
-
-        Flask.__init__(self, *args, **kwargs)
-
-        # Store server start time
-        self.start_time = datetime.datetime.utcnow()
-
-        # Create time-based run identifier.
-        # In production round the timestamp to incrase chances that workers get the same run_id
-        if self.debug:
-            time_based_run_id = str(self.start_time)
-        else:
-            time_based_run_id = str(round(self.start_time.timestamp() / 60) * 60)
-
-        self.time_based_run_id = sha256(time_based_run_id)[0:8]
-
-    @property
-    def run_id(self):
-        # use RUN_ID if exists, otherwise fall back to time_based_run_in
-        return self.config.get("RUN_ID") or self.time_based_run_id
-
-    def create_jinja_environment(self):
-        """Overridden jinja environment constructor"""
-        return super(CTFdFlask, self).create_jinja_environment()
-
-    def create_url_adapter(self, request):
-        # TODO: Backport of TRUSTED_HOSTS behavior from Flask. Remove when possible.
-        # https://github.com/pallets/flask/pull/5637
-        if request is not None:
-            if (trusted_hosts := self.config.get("TRUSTED_HOSTS")) is not None:
-                request.trusted_hosts = trusted_hosts
-
-            # Check trusted_hosts here until bind_to_environ does.
-            request.host = get_host(request.environ, request.trusted_hosts)
-        return super(CTFdFlask, self).create_url_adapter(request)
 
 
 class SandboxedBaseEnvironment(SandboxedEnvironment):
@@ -140,6 +97,32 @@ class SandboxedBaseEnvironment(SandboxedEnvironment):
         if self.cache is not None:
             self.cache[cache_key] = template
         return template
+
+
+class CTFdFlask(Flask):
+    jinja_environment = SandboxedBaseEnvironment
+    request_class = CTFdRequest
+    session_interface = CachingSessionInterface(key_prefix="session")
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+
+        # Store server start time
+        self.start_time = datetime.datetime.utcnow()
+
+        # Create time-based run identifier.
+        # In production round the timestamp to incrase chances that workers get the same run_id
+        if self.debug:
+            time_based_run_id = str(self.start_time)
+        else:
+            time_based_run_id = str(round(self.start_time.timestamp() / 60) * 60)
+
+        self.time_based_run_id = sha256(time_based_run_id)[0:8]
+
+    @property
+    def run_id(self):
+        # use RUN_ID if exists, otherwise fall back to time_based_run_in
+        return self.config.get("RUN_ID") or self.time_based_run_id
 
 
 class ThemeLoader(FileSystemLoader):

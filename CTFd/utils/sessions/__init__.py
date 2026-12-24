@@ -6,7 +6,6 @@ from itsdangerous import BadSignature, want_bytes
 from werkzeug.datastructures import CallbackDict
 
 from CTFd.cache import cache
-from CTFd.utils import text_type
 from CTFd.utils.security.signing import sign, unsign
 
 
@@ -91,8 +90,6 @@ class CachingSessionInterface(SessionInterface):
                 sid = self._generate_sid()
                 return self.session_class(sid=sid, permanent=self.permanent)
 
-        if isinstance(sid, text_type) is False:
-            sid = sid.decode("utf-8", "strict")
         val = cache.get(self.key_prefix + sid)
         if val is not None:
             try:
