@@ -11,7 +11,6 @@ import requests
 from flask.testing import FlaskClient
 from freezegun import freeze_time
 from sqlalchemy.engine.url import make_url
-from sqlalchemy_utils import drop_database
 from werkzeug.datastructures import Headers
 
 from CTFd import create_app
@@ -53,6 +52,7 @@ from CTFd.models import (
     Users,
 )
 from CTFd.utils import set_config
+from CTFd.utils.migrations import drop_database
 from tests.constants.time import FreezeTimes
 
 text_type = str
@@ -204,7 +204,7 @@ def destroy_ctfd(app):
     with app.app_context():
         gc.collect()  # Garbage collect (necessary in the case of dataset freezes to clean database connections)
         cache.clear()
-        drop_database(app.config["SQLALCHEMY_DATABASE_URI"])
+        drop_database()
 
 
 def register_user(

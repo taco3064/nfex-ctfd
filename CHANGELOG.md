@@ -9,6 +9,35 @@
 - `BABEL_*` settings changed in a plugin's `load()` are ignored. To add a translation directory, append its absolute path to `app.extensions["babel"].translation_directories`
 - The chosen language is now kept on Flask's `g`. Plugin tests that make several requests inside one open `app.app_context()` keep the language of the first one, so make those requests outside it
 
+**Plugins that use SQLAlchemy-Utils directly**
+
+- `drop_database` no longer disconnects other PostgreSQL sessions; use `CTFd.utils.migrations.drop_database`.
+
+**Plugins that use PyMySQL directly**
+
+- `Connection.escape_string()` is gone. Pass values as query parameters. Where that is impossible, `Connection.escape()` returns the value with its quotes, so remove your own quotes around it.
+- `ping()` no longer reconnects by default; open a new connection instead.
+- Error classes are no longer available on cursors; import them from `pymysql`.
+- `callproc()` no longer accepts a procedure name with a database name.
+- `bytes` parameters are sent as hexadecimal literals, and text that the connection's encoding cannot represent is refused.
+- `escape_dict` and `escape_bytes_prefixed` in `pymysql.converters` no longer work.
+- Deprecated: `db` and `passwd` (use `database` and `password`), `Connection.literal()` (use query parameters), `set_charset()` (use `set_character_set()`), `binary_prefix`, an `ssl` dictionary (use the `ssl_*` arguments or an `ssl.SSLContext`), `ping(reconnect=True)` (open a new connection), `escape_sequence()` and `escape_set()` (use query parameters), and a single value in place of a list of parameters (pass a list).
+
+**Plugins that use passlib directly**
+
+Names that passlib had marked as deprecated, many of them since 1.6, are gone:
+
+- `passlib.context.CryptPolicy`, `CryptContext.policy` and the `policy=` argument: use `CryptContext` itself (`from_string()`, `from_path()`, `to_dict()`, `to_string()`, `schemes()`, `handler()`).
+- `CryptContext.replace()`: use `copy(...)` for a changed copy, or `update(...)` to change in place.
+- `CryptContext.min_verify_time`, `.harden_verify`, `.reset_min_verify_time()`, the `min_verify_time=` and `harden_verify=` arguments (now a `KeyError`), and the `elapsed` argument of `dummy_verify()`: there is no replacement; remove them.
+- `HtpasswdFile` and `HtdigestFile` methods `.update()`, `.verify()` and `.find()`: use `set_password()`, `check_password()` and `get_hash()`.
+- The `default=` and `autoload=` arguments, `encoding=None` and `load(force=...)` of those two classes: use `default_scheme=`, `new=True`, a real encoding and `load_if_changed()`.
+- `passlib.hash.unix_fallback`: use `unix_disabled`, which never accepts a password.
+- `passlib.hosts.host_context`, `passlib.utils.safe_crypt`, `passlib.utils.test_crypt` and the `os_crypt` backend: use the hash classes in `passlib.hash`, or a named context such as `passlib.hosts.linux_context`.
+- `passlib.win32` and `nthash.raw_nthash()`: use `passlib.hash.lmhash` and `nthash`, and `nthash.raw()`.
+- The `pybcrypt` and `bcryptor` backends of `bcrypt`: use the `bcrypt` package, which the platform installs.
+- `passlib.tests` and the helpers for Python 2 in `passlib.utils` and `passlib.utils.compat`.
+
 **Miscellaneous**
 
 - `serve.py --profile` now uses only the debug toolbar; `flask_profiler` and its `/flask-profiler/` page are removed
@@ -20,6 +49,8 @@
 - The `eventlet` worker no longer exists, so `WORKER_CLASS=eventlet` stops working. Use `gevent`, which is the default
 - The new gunicorn control socket is turned off in the container image. If you start gunicorn with your own command, the socket is on by default and you can pass `--no-control-socket` to turn it off
 - If you install gunicorn separately and use the gevent worker, install `gunicorn[gevent]`
+- Connections to MySQL and MariaDB now use TLS when the server offers it. If a server only offers TLS versions older than 1.2, the connection fails; update the server, or add `?ssl_disabled=true` to `DATABASE_URL`. Any value turns TLS off, so leave the option out to keep TLS. Installations that use the separate `DATABASE_*` settings must switch to `DATABASE_URL` to set it.
+- When `ssl_ca` or another certificate option is set, a server without TLS is now refused.
 
 # 3.8.9 / 2026-10-21
 
