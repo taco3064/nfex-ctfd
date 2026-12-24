@@ -30,7 +30,11 @@ def get_errors():
 @current_app.url_defaults
 def env_asset_url_default(endpoint, values):
     """
-    Create asset URLs dependent on the current env
+    Create asset URLs dependent on debug mode
+
+    Debug mode links the .dev build of a theme asset and otherwise the .min
+    build. An env value passed to url_for wins over the mode: "development"
+    selects .dev and any other value selects .min
 
     In CTFd 4.0 this url_for behavior and the themes_beta
     route will be removed in favor of an improved theme system
@@ -40,8 +44,9 @@ def env_asset_url_default(endpoint, values):
         static_asset = path.endswith(".js") or path.endswith(".css")
         direct_access = ".dev" in path or ".min" in path
         if static_asset and not direct_access:
-            # TODO: CTFd 3.10 or CTFd 4.0 Flask 2.3 removes ENV
-            env = values.get("env") or current_app.config.get("ENV", "production")
+            env = values.get("env") or (
+                "development" if current_app.debug else "production"
+            )
             mode = ".dev" if env == "development" else ".min"
             base, ext = os.path.splitext(path)
             values["path"] = base + mode + ext

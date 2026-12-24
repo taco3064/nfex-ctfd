@@ -285,3 +285,27 @@ def test_theme_template_disallow_loading_admin_templates():
                 os.path.join(app.root_path, "themes", "foo_disallow"),
                 ignore_errors=True,
             )
+
+
+@pytest.mark.parametrize("debug,mode", [(True, "dev"), (False, "min")])
+def test_theme_asset_links_follow_debug_mode(debug, mode):
+    """Script and style links name the .dev build in debug mode, else .min"""
+    app = create_ctfd()
+    app.debug = debug
+    with app.app_context():
+        # The module can only be imported inside an app context
+        from CTFd.utils.helpers import env_asset_url_default
+
+        def link(path, **values):
+            values["path"] = path
+            env_asset_url_default("views.themes", values)
+            return values["path"]
+
+        assert link("js/x.js") == f"js/x.{mode}.js"
+        assert link("css/x.css") == f"css/x.{mode}.css"
+        # A file that already names its build is left alone
+        assert link("js/x.min.js") == "js/x.min.js"
+        # An explicit env wins over the debug setting
+        assert link("js/x.js", env="development") == "js/x.dev.js"
+        assert link("js/x.js", env="production") == "js/x.min.js"
+    destroy_ctfd(app)
