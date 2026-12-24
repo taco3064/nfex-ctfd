@@ -39,7 +39,7 @@ charset-normalizer==3.4.3
     # via requests
 click==8.2.1
     # via flask
-cmarkgfm==2024.11.20
+cmarkgfm==2025.10.22
     # via ctfd
 colorama==0.4.6 ; sys_platform == 'win32'
     # via click
