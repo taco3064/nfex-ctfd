@@ -8,6 +8,14 @@
 
 - `serve.py --profile` now uses only the debug toolbar; `flask_profiler` and its `/flask-profiler/` page are removed
 
+**Deployment**
+
+- Update gunicorn to version 27.0.1
+- Malformed requests are now refused more strictly. Raw non-ASCII characters in a URL must be percent-encoded, a request with a repeated `Host` or `Content-Type` header is refused, and so is a `Transfer-Encoding` that does not end in `chunked`. A request line that is too long now answers 414 instead of 400
+- The `eventlet` worker no longer exists, so `WORKER_CLASS=eventlet` stops working. Use `gevent`, which is the default
+- The new gunicorn control socket is turned off in the container image. If you start gunicorn with your own command, the socket is on by default and you can pass `--no-control-socket` to turn it off
+- If you install gunicorn separately and use the gevent worker, install `gunicorn[gevent]`
+
 # 3.8.9 / 2026-10-21
 
 **Security**
