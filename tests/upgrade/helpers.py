@@ -304,8 +304,8 @@ def assert_stored(app, fixture):
         assert stored_settings.get(key) == [value], f"setting {key}"
 
 
-def assert_usable(app, fixture):
-    """People can sign in, use their token, see the scores and solve a challenge"""
+def assert_accounts_usable(app, fixture):
+    """People can sign in with their passwords and use their token"""
     for name, password in ACCOUNTS.items():
         login_as_user(app, name=name, password=password)
 
@@ -320,6 +320,11 @@ def assert_usable(app, fixture):
         )
         assert r.status_code == 200
         assert r.get_json()["data"]["id"] == ZOE_ID
+
+
+def assert_usable(app, fixture):
+    """People can sign in, use their token, see the scores and solve a challenge"""
+    assert_accounts_usable(app, fixture)
 
     settings = {row["key"]: row["value"] for row in fixture["db/config.json"]}
     client = login_as_user(app, name="marlow", password=ACCOUNTS["marlow"])

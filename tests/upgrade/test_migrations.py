@@ -9,6 +9,7 @@ from tests.upgrade.helpers import (
     IS_POSTGRES,
     IS_SQLITE,
     ROOT,
+    assert_accounts_usable,
     assert_stored,
     assert_usable,
     close_app,
@@ -90,6 +91,7 @@ def test_database_of_release_2_2_without_challenges_opens_with_its_data():
         app = open_app(uri, uploads)
         try:
             assert_stored(app, fixture)
+            assert_accounts_usable(app, fixture)
         finally:
             close_app(app)
 
