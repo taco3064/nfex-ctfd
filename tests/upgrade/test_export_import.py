@@ -213,6 +213,13 @@ def fill_every_table(app):
                     )
 
 
+def assert_nothing_is_empty(app):
+    for name, rows in source_rows(app).items():
+        assert rows, f"{name} has no row to lose"
+        for column in rows[0]:
+            assert any(row[column] is not None for row in rows), (name, column)
+
+
 def read_table(export, name):
     data = export.read(f"db/{name}.json")
     if not data:
@@ -318,11 +325,8 @@ def test_export_holds_every_table_and_upload():
         with app.app_context():
             populate(app)
         fill_every_table(app)
+        assert_nothing_is_empty(app)
         source = source_rows(app)
-        for name, rows in source.items():
-            assert rows, f"{name} has no row to lose"
-            for column in rows[0]:
-                assert any(row[column] is not None for row in rows), (name, column)
         with app.app_context():
             backup = export_ctf()
         with zipfile.ZipFile(backup) as export:
@@ -387,6 +391,8 @@ def current_import():
     with set_up_app() as source:
         with source.app_context():
             populate(source)
+        fill_every_table(source)
+        assert_nothing_is_empty(source)
         before = snapshot(source)
         with source.app_context():
             backup = BytesIO(export_ctf().read())
