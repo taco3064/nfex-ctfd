@@ -6,11 +6,11 @@ Essentially a cross-platform, database agnostic mysqladmin.
 import time
 
 from sqlalchemy import create_engine
-from sqlalchemy.engine.url import make_url
 
 from CTFd.config import Config
+from CTFd.utils.migrations import get_database_url
 
-url = make_url(Config.DATABASE_URL)
+url = get_database_url(Config.DATABASE_URL)
 
 # Ignore sqlite databases
 if url.drivername.startswith("sqlite"):

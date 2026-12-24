@@ -271,7 +271,7 @@ class TeamSchema(BaseSchema):
                 # Extremely dirty hack to prevent deleting previously provided data.
                 # This needs a better soln.
                 entries = (
-                    TeamFieldEntries.query.options(load_only("id"))
+                    TeamFieldEntries.query.options(load_only(TeamFieldEntries.id))
                     .filter_by(team_id=target_team.id)
                     .all()
                 )
@@ -315,7 +315,7 @@ class TeamSchema(BaseSchema):
             # Extremely dirty hack to prevent deleting previously provided data.
             # This needs a better soln.
             entries = (
-                TeamFieldEntries.query.options(load_only("id"))
+                TeamFieldEntries.query.options(load_only(TeamFieldEntries.id))
                 .filter_by(team_id=current_team.id)
                 .all()
             )

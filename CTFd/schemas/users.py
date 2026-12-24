@@ -263,7 +263,7 @@ class UserSchema(BaseSchema):
                 # Extremely dirty hack to prevent deleting previously provided data.
                 # This needs a better soln.
                 entries = (
-                    UserFieldEntries.query.options(load_only("id"))
+                    UserFieldEntries.query.options(load_only(UserFieldEntries.id))
                     .filter_by(user_id=target_user.id)
                     .all()
                 )
@@ -307,7 +307,7 @@ class UserSchema(BaseSchema):
             # Extremely dirty hack to prevent deleting previously provided data.
             # This needs a better soln.
             entries = (
-                UserFieldEntries.query.options(load_only("id"))
+                UserFieldEntries.query.options(load_only(UserFieldEntries.id))
                 .filter_by(user_id=current_user.id)
                 .all()
             )

@@ -34,16 +34,14 @@ class ScoreboardList(Resource):
         if mode == TEAMS_MODE:
             r = db.session.execute(
                 select(
-                    [
-                        Users.id,
-                        Users.name,
-                        Users.oauth_id,
-                        Users.team_id,
-                        Users.hidden,
-                        Users.banned,
-                        Users.bracket_id,
-                        Brackets.name.label("bracket_name"),
-                    ]
+                    Users.id,
+                    Users.name,
+                    Users.oauth_id,
+                    Users.team_id,
+                    Users.hidden,
+                    Users.banned,
+                    Users.bracket_id,
+                    Brackets.name.label("bracket_name"),
                 )
                 .where(Users.team_id.isnot(None))
                 .join(Brackets, Users.bracket_id == Brackets.id, isouter=True)

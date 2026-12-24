@@ -14,10 +14,20 @@ from sqlalchemy_utils import drop_database as drop_database_util
 migrations = Migrate()
 
 
+def get_database_url(url):
+    """
+    Parse a database URL. A PostgreSQL URL that names no driver selects psycopg2,
+    the driver the platform uses, whereas SQLAlchemy would pick psycopg 3 for
+    postgresql:// and does not know postgres:// at all.
+    """
+    url = make_url(url)
+    if url.drivername in ("postgres", "postgresql"):
+        url = url.set(drivername="postgresql+psycopg2")
+    return url
+
+
 def create_database():
-    url = make_url(app.config["SQLALCHEMY_DATABASE_URI"])
-    if url.drivername == "postgres":
-        url = url.set(drivername="postgresql")
+    url = get_database_url(app.config["SQLALCHEMY_DATABASE_URI"])
 
     if url.drivername.startswith("mysql"):
         url = url.update_query_dict({"charset": "utf8mb4"})
@@ -32,9 +42,7 @@ def create_database():
 
 
 def drop_database(url=None):
-    url = make_url(url or app.config["SQLALCHEMY_DATABASE_URI"])
-    if url.drivername == "postgres":
-        url = url.set(drivername="postgresql")
+    url = get_database_url(url or app.config["SQLALCHEMY_DATABASE_URI"])
 
     # PostgreSQL refuses to drop a database that still has sessions, such as the
     # web server's during an import. SQLAlchemy-Utils no longer ends them itself.

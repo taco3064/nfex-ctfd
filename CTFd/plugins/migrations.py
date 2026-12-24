@@ -70,7 +70,7 @@ def upgrade(plugin_name=None, revision=None, lower="current", force_all=False):
 
     engine = create_engine(database_url, poolclass=pool.NullPool)
     conn = engine.connect()
-    context = MigrationContext.configure(conn)
+    context = MigrationContext.configure(conn, opts={"transaction_per_migration": True})
     op = Operations(context)
 
     # Find the list of migrations to run
@@ -107,7 +107,11 @@ def upgrade(plugin_name=None, revision=None, lower="current", force_all=False):
 
     try:
         for r in revs:
-            with context.begin_transaction():
+            # A transaction for each revision saves its changes on every database
+            # server and keeps Alembic's autocommit_block() working. Without
+            # _per_migration, MySQL and MariaDB get no transaction at all and
+            # data changes are lost
+            with context.begin_transaction(_per_migration=True):
                 r.module.upgrade(op=op)
             # Set revision that succeeded so we don't need
             # to start from the beginning on failure

@@ -4,6 +4,7 @@ from pydantic import BaseModel, BeforeValidator, create_model
 from pydantic.json_schema import GenerateJsonSchema
 from sqlalchemy.inspection import inspect
 from sqlalchemy.orm.properties import ColumnProperty
+from sqlalchemy.types import JSON
 
 
 def _number_to_str(value: Any) -> Any:
@@ -76,7 +77,12 @@ def sqlalchemy_to_pydantic(
         if isinstance(attr, ColumnProperty):
             if attr.columns:
                 column = attr.columns[0]
-                python_type = column.type.python_type
+                # SQLAlchemy reports object for a JSON column. The API takes and
+                # describes these fields as objects only
+                if isinstance(column.type, JSON):
+                    python_type = dict
+                else:
+                    python_type = column.type.python_type
                 name = attr.key
                 if name in exclude:
                     continue

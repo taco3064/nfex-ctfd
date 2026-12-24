@@ -6,7 +6,8 @@ Create Date: 2022-11-01 23:27:44.620893
 
 """
 
-from alembic import op  # noqa: I001
+import sqlalchemy as sa  # noqa: I001
+from alembic import op
 from sqlalchemy.dialects import mysql
 
 
@@ -23,7 +24,7 @@ def upgrade():
     if url.startswith("mysql"):
         get_columns = "SELECT `TABLE_NAME`, `COLUMN_NAME` FROM `information_schema`.`COLUMNS` WHERE `table_schema`=DATABASE() AND `DATA_TYPE`='datetime' AND `COLUMN_TYPE`='datetime';"
         conn = op.get_bind()
-        columns = conn.execute(get_columns).fetchall()
+        columns = conn.execute(sa.text(get_columns)).fetchall()
         for table_name, column_name in columns:
             op.alter_column(
                 table_name=table_name,
@@ -38,7 +39,7 @@ def downgrade():
     if url.startswith("mysql"):
         get_columns = "SELECT `TABLE_NAME`, `COLUMN_NAME` FROM `information_schema`.`COLUMNS` WHERE `table_schema`=DATABASE() AND `DATA_TYPE`='datetime' AND `COLUMN_TYPE`='datetime(6)';"
         conn = op.get_bind()
-        columns = conn.execute(get_columns).fetchall()
+        columns = conn.execute(sa.text(get_columns)).fetchall()
         for table_name, column_name in columns:
             op.alter_column(
                 table_name=table_name,
