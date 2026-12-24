@@ -16,7 +16,6 @@ from pathlib import Path
 import sqlalchemy as sa
 from flask_migrate import upgrade as migration_upgrade
 from sqlalchemy.engine.url import make_url
-from sqlalchemy_utils import drop_database as drop_database_util
 
 from CTFd import __version__, create_app
 from CTFd.cache import cache
@@ -81,19 +80,8 @@ def server_url(database):
 
 def drop_server_database(url):
     """Drop a database even when a failed start left connections to it open"""
-    if url.get_backend_name() == "postgresql":
-        engine = sa.create_engine(url.set(database="postgres"))
-        with engine.begin() as conn:
-            conn.execute(
-                sa.text(
-                    "SELECT pg_terminate_backend(pid) FROM pg_stat_activity "
-                    "WHERE datname = :name AND pid <> pg_backend_pid()"
-                ),
-                {"name": url.database},
-            )
-        engine.dispose()
     try:
-        drop_database_util(url)
+        drop_database(url)
     except sa.exc.DBAPIError as e:
         # Nothing to clean up when the start failed before creating it
         if "exist" not in str(e.orig):
