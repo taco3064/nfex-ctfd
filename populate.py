@@ -94,7 +94,7 @@ def gen_team_name():
 
 
 def gen_email():
-    return fake.email()
+    return fake.unique.email()
 
 
 def gen_category():
