@@ -1,5 +1,5 @@
 from marshmallow import pre_load, validate
-from marshmallow_sqlalchemy import field_for
+from marshmallow_sqlalchemy import auto_field
 
 from CTFd.models import Pages
 from CTFd.schemas.base import BaseSchema
@@ -12,9 +12,7 @@ class PageSchema(BaseSchema):
         include_fk = True
         dump_only = ("id",)
 
-    title = field_for(
-        Pages,
-        "title",
+    title = auto_field(
         validate=[
             validate.Length(
                 min=0,
@@ -24,9 +22,7 @@ class PageSchema(BaseSchema):
         ],
     )
 
-    route = field_for(
-        Pages,
-        "route",
+    route = auto_field(
         allow_none=True,
         validate=[
             validate.Length(
@@ -37,9 +33,7 @@ class PageSchema(BaseSchema):
         ],
     )
 
-    content = field_for(
-        Pages,
-        "content",
+    content = auto_field(
         allow_none=True,
         validate=[
             validate.Length(
@@ -50,9 +44,7 @@ class PageSchema(BaseSchema):
         ],
     )
 
-    link_target = field_for(
-        Pages,
-        "link_target",
+    link_target = auto_field(
         allow_none=True,
         validate=[
             validate.OneOf(

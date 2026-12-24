@@ -50,8 +50,9 @@ class BaseSchema(ma.SQLAlchemyAutoSchema):
     otherwise the options below do not apply to them.
     """
 
-    # Used for the fields generated from the model. `field_for` does not read it,
-    # so pass `field_class` there when a field needs one of these classes
+    # Used for the fields generated from the model, including those declared with
+    # `auto_field`. `field_for`, which a plugin may still use, does not read it,
+    # so it needs `field_class` when a field needs one of these classes
     TYPE_MAPPING = {
         **ma.SQLAlchemyAutoSchema.TYPE_MAPPING,
         datetime.datetime: DateTime,

@@ -5,7 +5,7 @@
 How the API treats input and output that depends on the model schemas
 """
 
-from CTFd.models import Awards, Users
+from CTFd.models import Awards, Challenges, Teams, Users
 from tests.helpers import (
     create_ctfd,
     destroy_ctfd,
@@ -13,6 +13,7 @@ from tests.helpers import (
     gen_challenge,
     gen_field,
     gen_hint,
+    gen_team,
     gen_user,
     login_as_user,
     register_user,
@@ -88,6 +89,38 @@ def test_schema_accepts_true_as_an_integer():
             assert r.status_code == 200
             assert r.get_json()["data"]["value"] == 1
             assert Awards.query.first().value == 1
+    destroy_ctfd(app)
+
+
+def test_schema_team_website_can_be_cleared_but_must_be_http():
+    app = create_ctfd(user_mode="teams")
+    with app.app_context():
+        gen_team(app.db)
+        team = Teams.query.first()
+        team_id = team.id
+        team.website = "https://examplectf.com"
+        app.db.session.commit()
+
+        with login_as_user(app, name="admin") as client:
+            url = "/api/v1/teams/{}".format(team_id)
+            r = client.patch(url, json={"website": "ftp://examplectf.com"})
+            assert_error_on(r, "website")
+
+            r = client.patch(url, json={"website": ""})
+            assert r.status_code == 200
+            assert r.get_json()["data"]["website"] == ""
+    destroy_ctfd(app)
+
+
+def test_schema_accepts_true_as_max_attempts():
+    app = create_ctfd()
+    with app.app_context():
+        gen_challenge(app.db)
+
+        with login_as_user(app, name="admin") as client:
+            r = client.patch("/api/v1/challenges/1", json={"max_attempts": True})
+            assert r.status_code == 200
+            assert Challenges.query.first().max_attempts == 1
     destroy_ctfd(app)
 
 

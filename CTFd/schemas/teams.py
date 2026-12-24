@@ -1,15 +1,15 @@
 from marshmallow import ValidationError, post_dump, pre_load, validate
 from marshmallow.fields import Nested, String
-from marshmallow_sqlalchemy import field_for
+from marshmallow_sqlalchemy import auto_field
 from sqlalchemy.orm import load_only
 
 from CTFd.models import Brackets, TeamFieldEntries, TeamFields, Teams, Users
-from CTFd.schemas.base import BaseSchema, Integer
+from CTFd.schemas.base import BaseSchema
 from CTFd.schemas.fields import TeamFieldEntriesSchema
 from CTFd.utils import get_config, string_types
 from CTFd.utils.crypto import verify_password
 from CTFd.utils.user import get_current_team, get_current_user, is_admin
-from CTFd.utils.validators import validate_country_code
+from CTFd.utils.validators import validate_country_code, validate_website
 
 
 class TeamSchema(BaseSchema):
@@ -21,41 +21,22 @@ class TeamSchema(BaseSchema):
         # Read and written through `fields` below
         exclude = ("field_entries",)
 
-    name = field_for(
-        Teams,
-        "name",
+    name = auto_field(
         required=True,
         allow_none=False,
         validate=[
             validate.Length(min=1, max=128, error="Team names must not be empty")
         ],
     )
-    email = field_for(
-        Teams,
-        "email",
+    email = auto_field(
         allow_none=False,
         validate=validate.Email(
             error="Emails must be a properly formatted email address"
         ),
     )
-    password = field_for(Teams, "password", required=True, allow_none=False)
-    website = field_for(
-        Teams,
-        "website",
-        validate=[
-            # This is a dirty hack to let website accept empty strings so you can remove your website
-            lambda website: (
-                validate.URL(
-                    error="Websites must be a proper URL starting with http or https",
-                    schemes={"http", "https"},
-                )(website)
-                if website
-                else True
-            )
-        ],
-    )
-    country = field_for(Teams, "country", validate=[validate_country_code])
-    bracket_id = field_for(Teams, "bracket_id", field_class=Integer)
+    password = auto_field(required=True, allow_none=False)
+    website = auto_field(validate=[validate_website])
+    country = auto_field(validate=[validate_country_code])
     bracket_name = String(attribute="bracket.name", dump_only=True, dump_default=None)
     fields = Nested(TeamFieldEntriesSchema, many=True, attribute="field_entries")
 
