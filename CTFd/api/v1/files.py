@@ -69,10 +69,7 @@ class FilesList(Resource):
         schema = FileSchema(many=True)
         response = schema.dump(files)
 
-        if response.errors:
-            return {"success": False, "errors": response.errors}, 400
-
-        return {"success": True, "data": response.data}
+        return {"success": True, "data": response}
 
     @admins_only
     @files_namespace.doc(
@@ -136,10 +133,7 @@ class FilesList(Resource):
         schema = FileSchema(many=True)
         response = schema.dump(objs)
 
-        if response.errors:
-            return {"success": False, "errors": response.errors}, 400
-
-        return {"success": True, "data": response.data}
+        return {"success": True, "data": response}
 
 
 @files_namespace.route("/<file_id>")
@@ -160,10 +154,7 @@ class FilesDetail(Resource):
         schema = FileSchema()
         response = schema.dump(f)
 
-        if response.errors:
-            return {"success": False, "errors": response.errors}, 400
-
-        return {"success": True, "data": response.data}
+        return {"success": True, "data": response}
 
     @admins_only
     @files_namespace.doc(

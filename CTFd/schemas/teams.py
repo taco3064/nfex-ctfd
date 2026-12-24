@@ -3,7 +3,8 @@ from marshmallow.fields import Nested, String
 from marshmallow_sqlalchemy import field_for
 from sqlalchemy.orm import load_only
 
-from CTFd.models import Brackets, TeamFieldEntries, TeamFields, Teams, Users, ma
+from CTFd.models import Brackets, TeamFieldEntries, TeamFields, Teams, Users
+from CTFd.schemas.base import BaseSchema, Integer
 from CTFd.schemas.fields import TeamFieldEntriesSchema
 from CTFd.utils import get_config, string_types
 from CTFd.utils.crypto import verify_password
@@ -11,12 +12,14 @@ from CTFd.utils.user import get_current_team, get_current_user, is_admin
 from CTFd.utils.validators import validate_country_code
 
 
-class TeamSchema(ma.ModelSchema):
-    class Meta:
+class TeamSchema(BaseSchema):
+    class Meta(BaseSchema.Meta):
         model = Teams
         include_fk = True
         dump_only = ("id", "oauth_id", "created", "members")
         load_only = ("password",)
+        # Read and written through `fields` below
+        exclude = ("field_entries",)
 
     name = field_for(
         Teams,
@@ -31,7 +34,9 @@ class TeamSchema(ma.ModelSchema):
         Teams,
         "email",
         allow_none=False,
-        validate=validate.Email("Emails must be a properly formatted email address"),
+        validate=validate.Email(
+            error="Emails must be a properly formatted email address"
+        ),
     )
     password = field_for(Teams, "password", required=True, allow_none=False)
     website = field_for(
@@ -50,17 +55,15 @@ class TeamSchema(ma.ModelSchema):
         ],
     )
     country = field_for(Teams, "country", validate=[validate_country_code])
-    bracket_id = field_for(Teams, "bracket_id")
-    bracket_name = String(attribute="bracket.name", dump_only=True, default=None)
-    fields = Nested(
-        TeamFieldEntriesSchema, partial=True, many=True, attribute="field_entries"
-    )
+    bracket_id = field_for(Teams, "bracket_id", field_class=Integer)
+    bracket_name = String(attribute="bracket.name", dump_only=True, dump_default=None)
+    fields = Nested(TeamFieldEntriesSchema, many=True, attribute="field_entries")
 
     @pre_load
-    def validate_name(self, data):
+    def validate_name(self, data, **kwargs):
         name = data.get("name")
         if name is None:
-            return
+            return data
         name = name.strip()
 
         existing_team = Teams.query.filter_by(name=name).first()
@@ -71,7 +74,7 @@ class TeamSchema(ma.ModelSchema):
             if team_id:
                 if existing_team and existing_team.id != team_id:
                     raise ValidationError(
-                        "Team name has already been taken", field_names=["name"]
+                        "Team name has already been taken", field_name="name"
                     )
             else:
                 # If there's no Team ID it means that the admin is creating a team with no ID.
@@ -79,11 +82,11 @@ class TeamSchema(ma.ModelSchema):
                     if current_team:
                         if current_team.id != existing_team.id:
                             raise ValidationError(
-                                "Team name has already been taken", field_names=["name"]
+                                "Team name has already been taken", field_name="name"
                             )
                     else:
                         raise ValidationError(
-                            "Team name has already been taken", field_names=["name"]
+                            "Team name has already been taken", field_name="name"
                         )
         else:
             # We need to allow teams to edit themselves and allow the "conflict"
@@ -93,19 +96,20 @@ class TeamSchema(ma.ModelSchema):
                 name_changes = get_config("name_changes", default=True)
                 if bool(name_changes) is False:
                     raise ValidationError(
-                        "Name changes are disabled", field_names=["name"]
+                        "Name changes are disabled", field_name="name"
                     )
 
                 if existing_team:
                     raise ValidationError(
-                        "Team name has already been taken", field_names=["name"]
+                        "Team name has already been taken", field_name="name"
                     )
+        return data
 
     @pre_load
-    def validate_email(self, data):
+    def validate_email(self, data, **kwargs):
         email = data.get("email")
         if email is None:
-            return
+            return data
 
         existing_team = Teams.query.filter_by(email=email).first()
         if is_admin():
@@ -113,12 +117,12 @@ class TeamSchema(ma.ModelSchema):
             if team_id:
                 if existing_team and existing_team.id != team_id:
                     raise ValidationError(
-                        "Email address has already been used", field_names=["email"]
+                        "Email address has already been used", field_name="email"
                     )
             else:
                 if existing_team:
                     raise ValidationError(
-                        "Email address has already been used", field_names=["email"]
+                        "Email address has already been used", field_name="email"
                     )
         else:
             current_team = get_current_team()
@@ -127,11 +131,12 @@ class TeamSchema(ma.ModelSchema):
             else:
                 if existing_team:
                     raise ValidationError(
-                        "Email address has already been used", field_names=["email"]
+                        "Email address has already been used", field_name="email"
                     )
+        return data
 
     @pre_load
-    def validate_password_confirmation(self, data):
+    def validate_password_confirmation(self, data, **kwargs):
         password = data.get("password")
         confirm = data.get("confirm")
 
@@ -144,15 +149,15 @@ class TeamSchema(ma.ModelSchema):
             if current_team.captain_id != current_user.id:
                 raise ValidationError(
                     "Only the captain can change the team password",
-                    field_names=["captain_id"],
+                    field_name="captain_id",
                 )
 
             if current_team.password is None:
-                return
+                return data
 
             if password and (bool(confirm) is False):
                 raise ValidationError(
-                    "Please confirm your current password", field_names=["confirm"]
+                    "Please confirm your current password", field_name="confirm"
                 )
 
             if password and confirm:
@@ -166,17 +171,18 @@ class TeamSchema(ma.ModelSchema):
                     return data
                 else:
                     raise ValidationError(
-                        "Your previous password is incorrect", field_names=["confirm"]
+                        "Your previous password is incorrect", field_name="confirm"
                     )
             else:
                 data.pop("password", None)
                 data.pop("confirm", None)
+        return data
 
     @pre_load
-    def validate_captain_id(self, data):
+    def validate_captain_id(self, data, **kwargs):
         captain_id = data.get("captain_id")
         if captain_id is None:
-            return
+            return data
 
         if is_admin():
             team_id = data.get("id")
@@ -186,38 +192,39 @@ class TeamSchema(ma.ModelSchema):
                 target_team = get_current_team()
             captain = Users.query.filter_by(id=captain_id).first()
             if captain in target_team.members:
-                return
+                return data
             else:
-                raise ValidationError("Invalid Captain ID", field_names=["captain_id"])
+                raise ValidationError("Invalid Captain ID", field_name="captain_id")
         else:
             current_team = get_current_team()
             current_user = get_current_user()
             if current_team.captain_id == current_user.id:
                 captain = Users.query.filter_by(id=captain_id).first()
                 if captain in current_team.members:
-                    return
+                    return data
                 else:
                     raise ValidationError(
                         "Only team members can be promoted to captain",
-                        field_names=["captain_id"],
+                        field_name="captain_id",
                     )
             else:
                 raise ValidationError(
                     "Only the captain can change team captain",
-                    field_names=["captain_id"],
+                    field_name="captain_id",
                 )
+        return data
 
     @pre_load
-    def validate_bracket_id(self, data):
+    def validate_bracket_id(self, data, **kwargs):
         bracket_id = data.get("bracket_id")
         if bracket_id is None:
-            return
+            return data
 
         if is_admin():
             bracket = Brackets.query.filter_by(id=bracket_id).first()
             if bracket is None:
                 raise ValidationError(
-                    "Please provide a valid bracket id", field_names=["bracket_id"]
+                    "Please provide a valid bracket id", field_name="bracket_id"
                 )
         else:
             current_team = get_current_team()
@@ -225,7 +232,7 @@ class TeamSchema(ma.ModelSchema):
             if bracket_id is None:
                 # Remove bracket_id and short circuit processing
                 data.pop("bracket_id", None)
-                return
+                return data
             if (
                 current_team.bracket_id == int(bracket_id)
                 or current_team.bracket_id is None
@@ -233,23 +240,24 @@ class TeamSchema(ma.ModelSchema):
                 bracket = Brackets.query.filter_by(id=bracket_id, type="teams").first()
                 if bracket is None:
                     raise ValidationError(
-                        "Please provide a valid bracket id", field_names=["bracket_id"]
+                        "Please provide a valid bracket id", field_name="bracket_id"
                     )
             else:
                 raise ValidationError(
                     "Please contact an admin to change your bracket",
-                    field_names=["bracket_id"],
+                    field_name="bracket_id",
                 )
+        return data
 
     @pre_load
-    def validate_fields(self, data):
+    def validate_fields(self, data, **kwargs):
         """
         This validator is used to only allow users to update the field entry for their user.
         It's not possible to exclude it because without the PK Marshmallow cannot load the right instance
         """
         fields = data.get("fields")
         if fields is None:
-            return
+            return data
 
         current_team = get_current_team()
 
@@ -310,13 +318,13 @@ class TeamSchema(ma.ModelSchema):
                         if value.strip() == "":
                             raise ValidationError(
                                 f"Field '{field.name}' is required",
-                                field_names=["fields"],
+                                field_name="fields",
                             )
 
                 if field.editable is False and entry is not None:
                     raise ValidationError(
                         f"Field '{field.name}' cannot be editted",
-                        field_names=["fields"],
+                        field_name="fields",
                     )
 
                 if entry:
@@ -333,9 +341,10 @@ class TeamSchema(ma.ModelSchema):
             for entry in entries:
                 if entry.id not in provided_ids:
                     fields.append({"id": entry.id})
+        return data
 
     @post_dump
-    def process_fields(self, data):
+    def process_fields(self, data, **kwargs):
         """
         Handle permissions levels for fields.
         This is post_dump to manipulate JSON instead of the raw db object
@@ -371,6 +380,7 @@ class TeamSchema(ma.ModelSchema):
             data["fields"] = [
                 field for field in fields if field["field_id"] not in removed_field_ids
             ]
+        return data
 
     views = {
         "user": [

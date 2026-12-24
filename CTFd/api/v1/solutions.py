@@ -2,6 +2,7 @@ from typing import List
 
 from flask import abort, request
 from flask_restx import Namespace, Resource
+from marshmallow import ValidationError
 from sqlalchemy.exc import IntegrityError
 
 from CTFd.api.v1.helpers.request import validate_args
@@ -89,12 +90,9 @@ class SolutionList(Resource):
 
         response = schema.dump(solutions)
 
-        if response.errors:
-            return {"success": False, "errors": response.errors}, 400
-
         return {
             "success": True,
-            "data": response.data,
+            "data": response,
         }
 
     @admins_only
@@ -141,7 +139,7 @@ class SolutionList(Resource):
         response = schema.dump(solution)
         db.session.close()
 
-        return {"success": True, "data": response.data}
+        return {"success": True, "data": response}
 
 
 @solutions_namespace.route("/<solution_id>")
@@ -197,10 +195,7 @@ class Solution(Resource):
         schema = SolutionSchema(view=view)
         response = schema.dump(solution)
 
-        if response.errors:
-            return {"success": False, "errors": response.errors}, 400
-
-        return {"success": True, "data": response.data}
+        return {"success": True, "data": response}
 
     @admins_only
     @solutions_namespace.doc(
@@ -219,17 +214,17 @@ class Solution(Resource):
         req = request.get_json()
         schema = SolutionSchema(partial=True)
 
-        response = schema.load(req, instance=solution, partial=True)
-
-        if response.errors:
-            return {"success": False, "errors": response.errors}, 400
+        try:
+            response = schema.load(req, instance=solution, partial=True)
+        except ValidationError as err:
+            return {"success": False, "errors": err.messages}, 400
 
         db.session.commit()
 
         response = schema.dump(solution)
         db.session.close()
 
-        return {"success": True, "data": response.data}
+        return {"success": True, "data": response}
 
     @admins_only
     @solutions_namespace.doc(

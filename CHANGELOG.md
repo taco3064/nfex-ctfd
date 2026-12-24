@@ -24,6 +24,12 @@
 - Flask-Caching is now 2.5. `CACHE_TYPE` is `RedisCache`, `FileSystemCache` or `SimpleCache` instead of `redis`, `filesystem` or `simple`. A plugin that compares the old names silently takes the wrong branch
 - `@cache.cached` now also caches errors raised with `abort()`; use `response_filter` to prevent that
 - Cache timeouts should be whole numbers or a `timedelta`; fractions are deprecated
+- marshmallow is now 4.4.0, marshmallow-sqlalchemy 1.6.0 and flask-marshmallow 1.6.0. See the [marshmallow upgrade guide](https://marshmallow.readthedocs.io/en/latest/upgrading.html)
+- `ma.ModelSchema` is gone. Extend `BaseSchema` from `CTFd.schemas.base` and let `Meta` extend `BaseSchema.Meta`, or use `ma.SQLAlchemyAutoSchema` and set the options yourself. Without that base, unknown fields are refused and times lose their `+00:00`
+- `load` and `dump` return the data itself. Catch `marshmallow.ValidationError` around `load` and read `.messages`. This also applies to CTFd's own schemas, and to `get_user_schema`, `get_team_schema` and `get_submissions_for_user_id_for_challenge_id`
+- `pre_load`, `post_dump` and other hooks must accept `**kwargs` and return the data. Checks must raise `ValidationError`; returning `False` no longer fails them
+- `ValidationError(..., field_names=[...])` is silently ignored; use `field_name="..."`. `only` takes a list, and `fields.Pluck` gives a single value
+- `UserSchema` and `TeamSchema` used without a view no longer contain `field_entries`
 
 **Plugins that use SQLAlchemy-Utils directly**
 
@@ -58,6 +64,10 @@ These names are gone, most of them ones that passlib had marked as deprecated, m
 - `passlib.utils.des.mdes_encrypt_int_block`: use `passlib.crypto.des.des_encrypt_int_block`.
 - The `supported_by_fastpbkdf2` and `supported_by_hashlib_pbkdf2` properties of the digest information that `passlib.crypto.digest.lookup_hash()` returns: there is no replacement; remove them.
 - `passlib.tests`, the helpers for Python 2 in `passlib.utils` and `passlib.utils.compat`, and `passlib.utils.JYTHON`.
+
+**API**
+
+- Some input that was refused is now accepted: booleans such as `"yes"`, `"on"`, `"no"` and `"off"`, times such as `2017-01-02` or `20170102T030405`, and websites with a non-ASCII host name or an extra `:` in the login part
 
 **Miscellaneous**
 

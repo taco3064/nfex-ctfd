@@ -1,12 +1,18 @@
-from CTFd.models import Solutions, ma
+from marshmallow import fields
+
+from CTFd.models import Solutions
+from CTFd.schemas.base import BaseSchema
 from CTFd.utils import string_types
 
 
-class SolutionSchema(ma.ModelSchema):
-    class Meta:
+class SolutionSchema(BaseSchema):
+    class Meta(BaseSchema.Meta):
         model = Solutions
         include_fk = True
         dump_only = ("id",)
+
+    # Read from the model property, which no column or relationship provides
+    html = fields.String(dump_only=True)
 
     views = {
         "locked": [
@@ -40,5 +46,9 @@ class SolutionSchema(ma.ModelSchema):
                     "Passing a list of fields to SolutionSchema will be removed in CTFd 4.0. Please pass a view name instead."
                 )
                 kwargs["only"] = view
+
+        # `html` renders the content, so it is only dumped when asked for by name
+        if kwargs.get("only") is None:
+            kwargs["exclude"] = [*kwargs.get("exclude", ()), "html"]
 
         super(SolutionSchema, self).__init__(*args, **kwargs)

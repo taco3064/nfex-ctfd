@@ -1,9 +1,10 @@
-from CTFd.models import Tokens, ma
+from CTFd.models import Tokens
+from CTFd.schemas.base import BaseSchema
 from CTFd.utils import string_types
 
 
-class TokenSchema(ma.ModelSchema):
-    class Meta:
+class TokenSchema(BaseSchema):
+    class Meta(BaseSchema.Meta):
         model = Tokens
         include_fk = True
         dump_only = ("id", "expiration", "type")

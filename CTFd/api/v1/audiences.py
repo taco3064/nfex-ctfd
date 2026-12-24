@@ -1,5 +1,6 @@
 from flask import request
 from flask_restx import Namespace, Resource
+from marshmallow import ValidationError
 
 from CTFd.api.v1.helpers.request import validate_args
 from CTFd.cache import clear_accessible_module_ids
@@ -45,26 +46,24 @@ class AudienceList(Resource):
         )
         schema = AudienceSchema(many=True)
         response = schema.dump(audiences)
-        if response.errors:
-            return {"success": False, "errors": response.errors}, 400
-        return {"success": True, "data": response.data}
+        return {"success": True, "data": response}
 
     @admins_only
     def post(self):
         req = request.get_json()
         schema = AudienceSchema()
-        response = schema.load(req, session=db.session)
+        try:
+            response = schema.load(req, session=db.session)
+        except ValidationError as err:
+            return {"success": False, "errors": err.messages}, 400
 
-        if response.errors:
-            return {"success": False, "errors": response.errors}, 400
-
-        db.session.add(response.data)
+        db.session.add(response)
         db.session.commit()
 
-        response = schema.dump(response.data)
+        response = schema.dump(response)
         db.session.close()
 
-        return {"success": True, "data": response.data}
+        return {"success": True, "data": response}
 
 
 @audiences_namespace.route("/<int:audience_id>")
@@ -74,9 +73,7 @@ class Audience(Resource):
         audience = Audiences.query.filter_by(id=audience_id).first_or_404()
         schema = AudienceSchema()
         response = schema.dump(audience)
-        if response.errors:
-            return {"success": False, "errors": response.errors}, 400
-        return {"success": True, "data": response.data}
+        return {"success": True, "data": response}
 
     @admins_only
     def patch(self, audience_id):
@@ -84,14 +81,15 @@ class Audience(Resource):
         schema = AudienceSchema()
 
         req = request.get_json()
-        response = schema.load(req, session=db.session, instance=audience)
-        if response.errors:
-            return {"success": False, "errors": response.errors}, 400
+        try:
+            response = schema.load(req, session=db.session, instance=audience)
+        except ValidationError as err:
+            return {"success": False, "errors": err.messages}, 400
 
         db.session.commit()
-        response = schema.dump(response.data)
+        response = schema.dump(response)
         db.session.close()
-        return {"success": True, "data": response.data}
+        return {"success": True, "data": response}
 
     @admins_only
     def delete(self, audience_id):
@@ -111,9 +109,7 @@ class AudienceMemberList(Resource):
         members = AudienceMembers.query.filter_by(audience_id=audience_id).all()
         schema = AudienceMemberSchema(many=True)
         response = schema.dump(members)
-        if response.errors:
-            return {"success": False, "errors": response.errors}, 400
-        return {"success": True, "data": response.data}
+        return {"success": True, "data": response}
 
     @admins_only
     def post(self, audience_id):
@@ -140,16 +136,17 @@ class AudienceMemberList(Resource):
             }, 400
 
         schema = AudienceMemberSchema()
-        response = schema.load(req, session=db.session)
-        if response.errors:
-            return {"success": False, "errors": response.errors}, 400
+        try:
+            response = schema.load(req, session=db.session)
+        except ValidationError as err:
+            return {"success": False, "errors": err.messages}, 400
 
-        db.session.add(response.data)
+        db.session.add(response)
         db.session.commit()
         clear_accessible_module_ids()
-        response = schema.dump(response.data)
+        response = schema.dump(response)
         db.session.close()
-        return {"success": True, "data": response.data}
+        return {"success": True, "data": response}
 
 
 @audiences_namespace.route("/<int:audience_id>/members/<int:member_id>")

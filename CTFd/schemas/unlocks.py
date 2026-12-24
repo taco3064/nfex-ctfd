@@ -1,9 +1,10 @@
-from CTFd.models import Unlocks, ma
+from CTFd.models import Unlocks
+from CTFd.schemas.base import BaseSchema
 from CTFd.utils import string_types
 
 
-class UnlockSchema(ma.ModelSchema):
-    class Meta:
+class UnlockSchema(BaseSchema):
+    class Meta(BaseSchema.Meta):
         model = Unlocks
         include_fk = True
         dump_only = ("id", "date", "ip")

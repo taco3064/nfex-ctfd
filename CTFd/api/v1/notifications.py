@@ -2,6 +2,7 @@ from typing import List
 
 from flask import current_app, make_response, request
 from flask_restx import Namespace, Resource
+from marshmallow import ValidationError
 
 from CTFd.api.v1.helpers.request import validate_args
 from CTFd.api.v1.helpers.schemas import sqlalchemy_to_pydantic
@@ -78,9 +79,7 @@ class NotificantionList(Resource):
         )
         schema = NotificationSchema(many=True)
         result = schema.dump(notifications)
-        if result.errors:
-            return {"success": False, "errors": result.errors}, 400
-        return {"success": True, "data": result.data}
+        return {"success": True, "data": result}
 
     @notifications_namespace.doc(
         description="Endpoint to get statistics for notification objects in bulk",
@@ -132,25 +131,25 @@ class NotificantionList(Resource):
         req = request.get_json()
 
         schema = NotificationSchema()
-        result = schema.load(req)
+        try:
+            result = schema.load(req)
+        except ValidationError as err:
+            return {"success": False, "errors": err.messages}, 400
 
-        if result.errors:
-            return {"success": False, "errors": result.errors}, 400
-
-        db.session.add(result.data)
+        db.session.add(result)
         db.session.commit()
 
-        response = schema.dump(result.data)
+        response = schema.dump(result)
 
         # Grab additional settings
         notif_type = req.get("type", "alert")
         notif_sound = req.get("sound", True)
-        response.data["type"] = notif_type
-        response.data["sound"] = notif_sound
+        response["type"] = notif_type
+        response["sound"] = notif_sound
 
-        current_app.events_manager.publish(data=response.data, type="notification")
+        current_app.events_manager.publish(data=response, type="notification")
 
-        return {"success": True, "data": response.data}
+        return {"success": True, "data": response}
 
 
 @notifications_namespace.route("/<notification_id>")
@@ -170,10 +169,8 @@ class Notification(Resource):
         notif = Notifications.query.filter_by(id=notification_id).first_or_404()
         schema = NotificationSchema()
         response = schema.dump(notif)
-        if response.errors:
-            return {"success": False, "errors": response.errors}, 400
 
-        return {"success": True, "data": response.data}
+        return {"success": True, "data": response}
 
     @admins_only
     @notifications_namespace.doc(

@@ -2,6 +2,7 @@ from typing import List
 
 from flask import request
 from flask_restx import Namespace, Resource
+from marshmallow import ValidationError
 
 from CTFd.api.v1.helpers.request import validate_args
 from CTFd.api.v1.helpers.schemas import sqlalchemy_to_pydantic
@@ -72,10 +73,8 @@ class FlagList(Resource):
         flags = Flags.query.filter_by(**query_args).filter(*filters).all()
         schema = FlagSchema(many=True)
         response = schema.dump(flags)
-        if response.errors:
-            return {"success": False, "errors": response.errors}, 400
 
-        return {"success": True, "data": response.data}
+        return {"success": True, "data": response}
 
     @admins_only
     @flags_namespace.doc(
@@ -91,23 +90,23 @@ class FlagList(Resource):
     def post(self):
         req = request.get_json()
         schema = FlagSchema()
-        response = schema.load(req, session=db.session)
-
-        if response.errors:
-            return {"success": False, "errors": response.errors}, 400
+        try:
+            response = schema.load(req, session=db.session)
+        except ValidationError as err:
+            return {"success": False, "errors": err.messages}, 400
 
         # We only want to operate on flag types where are have
         # high confidence a leading/trailing space was not intentional
-        if response.data.type in ("static", "regex"):
-            response.data.content = response.data.content.strip()
+        if response.type in ("static", "regex"):
+            response.content = response.content.strip()
 
-        db.session.add(response.data)
+        db.session.add(response)
         db.session.commit()
 
-        response = schema.dump(response.data)
+        response = schema.dump(response)
         db.session.close()
 
-        return {"success": True, "data": response.data}
+        return {"success": True, "data": response}
 
 
 @flags_namespace.route("/types")
@@ -151,12 +150,9 @@ class Flag(Resource):
         schema = FlagSchema()
         response = schema.dump(flag)
 
-        if response.errors:
-            return {"success": False, "errors": response.errors}, 400
+        response["templates"] = get_flag_class(flag.type).templates
 
-        response.data["templates"] = get_flag_class(flag.type).templates
-
-        return {"success": True, "data": response.data}
+        return {"success": True, "data": response}
 
     @admins_only
     @flags_namespace.doc(
@@ -193,14 +189,14 @@ class Flag(Resource):
         if flag.type in ("static", "regex") and req.get("content"):
             req["content"] = req["content"].strip()
 
-        response = schema.load(req, session=db.session, instance=flag, partial=True)
-
-        if response.errors:
-            return {"success": False, "errors": response.errors}, 400
+        try:
+            response = schema.load(req, session=db.session, instance=flag, partial=True)
+        except ValidationError as err:
+            return {"success": False, "errors": err.messages}, 400
 
         db.session.commit()
 
-        response = schema.dump(response.data)
+        response = schema.dump(response)
         db.session.close()
 
-        return {"success": True, "data": response.data}
+        return {"success": True, "data": response}

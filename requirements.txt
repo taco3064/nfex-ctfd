@@ -64,7 +64,7 @@ flask-babel==4.0.0
     # via ctfd
 flask-caching==2.5.1
     # via ctfd
-flask-marshmallow==0.10.1
+flask-marshmallow==1.6.0
     # via ctfd
 flask-migrate==4.1.0
     # via ctfd
@@ -114,12 +114,12 @@ markupsafe==3.0.2
     #   mako
     #   werkzeug
     #   wtforms
-marshmallow==2.21.0
+marshmallow==4.4.0
     # via
     #   ctfd
     #   flask-marshmallow
     #   marshmallow-sqlalchemy
-marshmallow-sqlalchemy==0.23.1
+marshmallow-sqlalchemy==1.6.0
     # via ctfd
 maxminddb==3.3.0
     # via
@@ -173,9 +173,7 @@ setuptools==83.0.0
     #   zope-event
     #   zope-interface
 six==1.17.0
-    # via
-    #   flask-marshmallow
-    #   python-dateutil
+    # via python-dateutil
 sqlalchemy==1.4.54
     # via
     #   alembic

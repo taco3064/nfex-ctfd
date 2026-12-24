@@ -1,38 +1,37 @@
 from marshmallow import fields
 
-from CTFd.models import Fields, TeamFieldEntries, UserFieldEntries, db, ma
+from CTFd.models import Fields, TeamFieldEntries, UserFieldEntries
+from CTFd.schemas.base import BaseSchema
 
 
-class FieldSchema(ma.ModelSchema):
-    class Meta:
+class FieldSchema(BaseSchema):
+    class Meta(BaseSchema.Meta):
         model = Fields
         include_fk = True
         dump_only = ("id",)
 
 
-class UserFieldEntriesSchema(ma.ModelSchema):
-    class Meta:
+class UserFieldEntriesSchema(BaseSchema):
+    class Meta(BaseSchema.Meta):
         model = UserFieldEntries
-        sqla_session = db.session
         include_fk = True
         load_only = ("id",)
         exclude = ("field", "user", "user_id")
         dump_only = ("user_id", "name", "description", "type")
 
-    name = fields.Nested(FieldSchema, only=("name"), attribute="field")
-    description = fields.Nested(FieldSchema, only=("description"), attribute="field")
-    type = fields.Nested(FieldSchema, only=("field_type"), attribute="field")
+    name = fields.Pluck(FieldSchema, "name", attribute="field")
+    description = fields.Pluck(FieldSchema, "description", attribute="field")
+    type = fields.Pluck(FieldSchema, "field_type", attribute="field")
 
 
-class TeamFieldEntriesSchema(ma.ModelSchema):
-    class Meta:
+class TeamFieldEntriesSchema(BaseSchema):
+    class Meta(BaseSchema.Meta):
         model = TeamFieldEntries
-        sqla_session = db.session
         include_fk = True
         load_only = ("id",)
         exclude = ("field", "team", "team_id")
         dump_only = ("team_id", "name", "description", "type")
 
-    name = fields.Nested(FieldSchema, only=("name"), attribute="field")
-    description = fields.Nested(FieldSchema, only=("description"), attribute="field")
-    type = fields.Nested(FieldSchema, only=("field_type"), attribute="field")
+    name = fields.Pluck(FieldSchema, "name", attribute="field")
+    description = fields.Pluck(FieldSchema, "description", attribute="field")
+    type = fields.Pluck(FieldSchema, "field_type", attribute="field")

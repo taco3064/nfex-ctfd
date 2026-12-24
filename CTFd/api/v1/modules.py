@@ -1,5 +1,6 @@
 from flask import request
 from flask_restx import Namespace, Resource
+from marshmallow import ValidationError
 
 from CTFd.api.v1.helpers.request import validate_args
 from CTFd.cache import clear_accessible_module_ids, clear_challenges
@@ -52,23 +53,22 @@ class ModuleList(Resource):
         )
         schema = ModuleSchema(many=True)
         response = schema.dump(modules)
-        if response.errors:
-            return {"success": False, "errors": response.errors}, 400
-        return {"success": True, "data": response.data}
+        return {"success": True, "data": response}
 
     @admins_only
     def post(self):
         req = request.get_json()
         schema = ModuleSchema()
-        response = schema.load(req, session=db.session)
-        if response.errors:
-            return {"success": False, "errors": response.errors}, 400
+        try:
+            response = schema.load(req, session=db.session)
+        except ValidationError as err:
+            return {"success": False, "errors": err.messages}, 400
 
-        db.session.add(response.data)
+        db.session.add(response)
         db.session.commit()
-        response = schema.dump(response.data)
+        response = schema.dump(response)
         db.session.close()
-        return {"success": True, "data": response.data}
+        return {"success": True, "data": response}
 
 
 @modules_namespace.route("/<int:module_id>")
@@ -78,24 +78,23 @@ class Module(Resource):
         module = Modules.query.filter_by(id=module_id).first_or_404()
         schema = ModuleSchema()
         response = schema.dump(module)
-        if response.errors:
-            return {"success": False, "errors": response.errors}, 400
-        return {"success": True, "data": response.data}
+        return {"success": True, "data": response}
 
     @admins_only
     def patch(self, module_id):
         module = Modules.query.filter_by(id=module_id).first_or_404()
         schema = ModuleSchema()
         req = request.get_json()
-        response = schema.load(req, session=db.session, instance=module)
-        if response.errors:
-            return {"success": False, "errors": response.errors}, 400
+        try:
+            response = schema.load(req, session=db.session, instance=module)
+        except ValidationError as err:
+            return {"success": False, "errors": err.messages}, 400
 
         db.session.commit()
-        response = schema.dump(response.data)
+        response = schema.dump(response)
         db.session.close()
         clear_challenges()
-        return {"success": True, "data": response.data}
+        return {"success": True, "data": response}
 
     @admins_only
     def delete(self, module_id):
@@ -118,9 +117,7 @@ class ModuleChallengeList(Resource):
         ).all()
         schema = ModuleChallengeSchema(many=True)
         response = schema.dump(challenges)
-        if response.errors:
-            return {"success": False, "errors": response.errors}, 400
-        return {"success": True, "data": response.data}
+        return {"success": True, "data": response}
 
     @admins_only
     def post(self, module_id):
@@ -147,7 +144,7 @@ class ModuleChallengeList(Resource):
         schema = ModuleChallengeSchema()
         response = schema.dump(challenge)
         db.session.close()
-        return {"success": True, "data": response.data}
+        return {"success": True, "data": response}
 
 
 @modules_namespace.route("/<int:module_id>/challenges/<int:challenge_id>")
@@ -172,9 +169,7 @@ class ModuleAudienceAccessList(Resource):
         links = ModuleAudienceAccess.query.filter_by(module_id=module_id).all()
         schema = ModuleAudienceAccessSchema(many=True)
         response = schema.dump(links)
-        if response.errors:
-            return {"success": False, "errors": response.errors}, 400
-        return {"success": True, "data": response.data}
+        return {"success": True, "data": response}
 
     @admins_only
     def post(self, module_id):
@@ -188,16 +183,17 @@ class ModuleAudienceAccessList(Resource):
             }, 400
 
         schema = ModuleAudienceAccessSchema()
-        response = schema.load(req, session=db.session)
-        if response.errors:
-            return {"success": False, "errors": response.errors}, 400
+        try:
+            response = schema.load(req, session=db.session)
+        except ValidationError as err:
+            return {"success": False, "errors": err.messages}, 400
 
-        db.session.add(response.data)
+        db.session.add(response)
         db.session.commit()
         clear_accessible_module_ids()
-        response = schema.dump(response.data)
+        response = schema.dump(response)
         db.session.close()
-        return {"success": True, "data": response.data}
+        return {"success": True, "data": response}
 
 
 @modules_namespace.route("/<int:module_id>/audiences/<int:audience_id>")

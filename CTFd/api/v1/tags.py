@@ -2,6 +2,7 @@ from typing import List
 
 from flask import request
 from flask_restx import Namespace, Resource
+from marshmallow import ValidationError
 
 from CTFd.api.v1.helpers.request import validate_args
 from CTFd.api.v1.helpers.schemas import sqlalchemy_to_pydantic
@@ -69,10 +70,7 @@ class TagList(Resource):
         schema = TagSchema(many=True)
         response = schema.dump(tags)
 
-        if response.errors:
-            return {"success": False, "errors": response.errors}, 400
-
-        return {"success": True, "data": response.data}
+        return {"success": True, "data": response}
 
     @admins_only
     @tags_namespace.doc(
@@ -88,20 +86,20 @@ class TagList(Resource):
     def post(self):
         req = request.get_json()
         schema = TagSchema()
-        response = schema.load(req, session=db.session)
+        try:
+            response = schema.load(req, session=db.session)
+        except ValidationError as err:
+            return {"success": False, "errors": err.messages}, 400
 
-        if response.errors:
-            return {"success": False, "errors": response.errors}, 400
-
-        db.session.add(response.data)
+        db.session.add(response)
         db.session.commit()
 
-        response = schema.dump(response.data)
+        response = schema.dump(response)
         db.session.close()
 
         clear_challenges()
 
-        return {"success": True, "data": response.data}
+        return {"success": True, "data": response}
 
 
 @tags_namespace.route("/<tag_id>")
@@ -123,10 +121,7 @@ class Tag(Resource):
 
         response = TagSchema().dump(tag)
 
-        if response.errors:
-            return {"success": False, "errors": response.errors}, 400
-
-        return {"success": True, "data": response.data}
+        return {"success": True, "data": response}
 
     @admins_only
     @tags_namespace.doc(
@@ -144,18 +139,19 @@ class Tag(Resource):
         schema = TagSchema()
         req = request.get_json()
 
-        response = schema.load(req, session=db.session, instance=tag)
-        if response.errors:
-            return {"success": False, "errors": response.errors}, 400
+        try:
+            response = schema.load(req, session=db.session, instance=tag)
+        except ValidationError as err:
+            return {"success": False, "errors": err.messages}, 400
 
         db.session.commit()
 
-        response = schema.dump(response.data)
+        response = schema.dump(response)
         db.session.close()
 
         clear_challenges()
 
-        return {"success": True, "data": response.data}
+        return {"success": True, "data": response}
 
     @admins_only
     @tags_namespace.doc(

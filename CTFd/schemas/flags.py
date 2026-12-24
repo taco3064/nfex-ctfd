@@ -1,9 +1,10 @@
-from CTFd.models import Flags, ma
+from CTFd.models import Flags
+from CTFd.schemas.base import BaseSchema
 from CTFd.utils import string_types
 
 
-class FlagSchema(ma.ModelSchema):
-    class Meta:
+class FlagSchema(BaseSchema):
+    class Meta(BaseSchema.Meta):
         model = Flags
         include_fk = True
         dump_only = ("id",)

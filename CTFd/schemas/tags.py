@@ -1,9 +1,10 @@
-from CTFd.models import Tags, ma
+from CTFd.models import Tags
+from CTFd.schemas.base import BaseSchema
 from CTFd.utils import string_types
 
 
-class TagSchema(ma.ModelSchema):
-    class Meta:
+class TagSchema(BaseSchema):
+    class Meta(BaseSchema.Meta):
         model = Tags
         include_fk = True
         dump_only = ("id",)

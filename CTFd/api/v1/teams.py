@@ -2,6 +2,7 @@ from typing import List
 
 from flask import abort, request, session
 from flask_restx import Namespace, Resource
+from marshmallow import ValidationError
 
 from CTFd.api.v1.helpers.request import validate_args
 from CTFd.api.v1.helpers.schemas import sqlalchemy_to_pydantic
@@ -127,9 +128,6 @@ class TeamList(Resource):
         schema = TeamSchema(view=user_type, many=True, exclude=["members"])
         response = schema.dump(teams.items)
 
-        if response.errors:
-            return {"success": False, "errors": response.errors}, 400
-
         return {
             "meta": {
                 "pagination": {
@@ -142,7 +140,7 @@ class TeamList(Resource):
                 }
             },
             "success": True,
-            "data": response.data,
+            "data": response,
         }
 
     @admins_only
@@ -160,21 +158,21 @@ class TeamList(Resource):
         req = request.get_json()
         user_type = get_current_user_type()
         schema = TeamSchema(view=user_type)
-        response = schema.load(req)
+        try:
+            response = schema.load(req)
+        except ValidationError as err:
+            return {"success": False, "errors": err.messages}, 400
 
-        if response.errors:
-            return {"success": False, "errors": response.errors}, 400
-
-        db.session.add(response.data)
+        db.session.add(response)
         db.session.commit()
 
-        response = schema.dump(response.data)
+        response = schema.dump(response)
         db.session.close()
 
         clear_standings()
         clear_challenges()
 
-        return {"success": True, "data": response.data}
+        return {"success": True, "data": response}
 
 
 @teams_namespace.route("/<int:team_id>")
@@ -228,11 +226,12 @@ class TeamPublic(Resource):
 
         schema = TeamSchema(view="admin", instance=team, partial=True)
 
-        response = schema.load(data)
-        if response.errors:
-            return {"success": False, "errors": response.errors}, 400
+        try:
+            response = schema.load(data)
+        except ValidationError as err:
+            return {"success": False, "errors": err.messages}, 400
 
-        response = schema.dump(response.data)
+        response = schema.dump(response)
         db.session.commit()
 
         clear_team_session(team_id=team.id)
@@ -241,7 +240,7 @@ class TeamPublic(Resource):
 
         db.session.close()
 
-        return {"success": True, "data": response.data}
+        return {"success": True, "data": response}
 
     @admins_only
     @teams_namespace.doc(
@@ -289,15 +288,12 @@ class TeamPrivate(Resource):
         team = get_current_team()
         response = TeamSchema(view="self").dump(team)
 
-        if response.errors:
-            return {"success": False, "errors": response.errors}, 400
-
         # A team can always calculate their score regardless of any setting because they can simply sum all of their challenges
         # Therefore a team requesting their private data should be able to get their own current score
         # However place is not something that a team can ascertain on their own so it is always gated behind freeze time
-        response.data["place"] = team.place
-        response.data["score"] = team.get_score(admin=True)
-        return {"success": True, "data": response.data}
+        response["place"] = team.place
+        response["score"] = team.get_score(admin=True)
+        return {"success": True, "data": response}
 
     @authed_only
     @require_team
@@ -324,17 +320,17 @@ class TeamPrivate(Resource):
 
         data = request.get_json()
 
-        response = TeamSchema(view="self", instance=team, partial=True).load(data)
-
-        if response.errors:
-            return {"success": False, "errors": response.errors}, 400
+        try:
+            response = TeamSchema(view="self", instance=team, partial=True).load(data)
+        except ValidationError as err:
+            return {"success": False, "errors": err.messages}, 400
 
         db.session.commit()
         clear_team_session(team_id=team.id)
-        response = TeamSchema("self").dump(response.data)
+        response = TeamSchema("self").dump(response)
         db.session.close()
 
-        return {"success": True, "data": response.data}
+        return {"success": True, "data": response}
 
     @authed_only
     @require_team
@@ -439,10 +435,7 @@ class TeamMembers(Resource):
         schema = TeamSchema(view=view)
         response = schema.dump(team)
 
-        if response.errors:
-            return {"success": False, "errors": response.errors}, 400
-
-        members = response.data.get("members")
+        members = response.get("members")
 
         return {"success": True, "data": members}
 
@@ -475,10 +468,7 @@ class TeamMembers(Resource):
         schema = TeamSchema(view=view)
         response = schema.dump(team)
 
-        if response.errors:
-            return {"success": False, "errors": response.errors}, 400
-
-        members = response.data.get("members")
+        members = response.get("members")
 
         return {"success": True, "data": members}
 
@@ -509,10 +499,7 @@ class TeamMembers(Resource):
         schema = TeamSchema(view=view)
         response = schema.dump(team)
 
-        if response.errors:
-            return {"success": False, "errors": response.errors}, 400
-
-        members = response.data.get("members")
+        members = response.get("members")
 
         return {"success": True, "data": members}
 
@@ -531,11 +518,8 @@ class TeamPrivateSolves(Resource):
         schema = SubmissionSchema(view=view, many=True)
         response = schema.dump(solves)
 
-        if response.errors:
-            return {"success": False, "errors": response.errors}, 400
-
-        count = len(response.data)
-        return {"success": True, "data": response.data, "meta": {"count": count}}
+        count = len(response)
+        return {"success": True, "data": response, "meta": {"count": count}}
 
 
 @teams_namespace.route("/me/fails")
@@ -557,10 +541,7 @@ class TeamPrivateFails(Resource):
             schema = SubmissionSchema(view=view, many=True)
             response = schema.dump(fails)
 
-            if response.errors:
-                return {"success": False, "errors": response.errors}, 400
-
-            data = response.data
+            data = response
         else:
             data = []
         count = len(fails)
@@ -581,11 +562,8 @@ class TeamPrivateAwards(Resource):
         schema = AwardSchema(many=True)
         response = schema.dump(awards)
 
-        if response.errors:
-            return {"success": False, "errors": response.errors}, 400
-
-        count = len(response.data)
-        return {"success": True, "data": response.data, "meta": {"count": count}}
+        count = len(response)
+        return {"success": True, "data": response, "meta": {"count": count}}
 
 
 @teams_namespace.route("/<team_id>/solves")
@@ -606,11 +584,8 @@ class TeamPublicSolves(Resource):
         schema = SubmissionSchema(view=view, many=True)
         response = schema.dump(solves)
 
-        if response.errors:
-            return {"success": False, "errors": response.errors}, 400
-
-        count = len(response.data)
-        return {"success": True, "data": response.data, "meta": {"count": count}}
+        count = len(response)
+        return {"success": True, "data": response, "meta": {"count": count}}
 
 
 @teams_namespace.route("/<team_id>/fails")
@@ -636,10 +611,7 @@ class TeamPublicFails(Resource):
             schema = SubmissionSchema(view=view, many=True)
             response = schema.dump(fails)
 
-            if response.errors:
-                return {"success": False, "errors": response.errors}, 400
-
-            data = response.data
+            data = response
         else:
             data = []
         count = len(fails)
@@ -664,8 +636,5 @@ class TeamPublicAwards(Resource):
         schema = AwardSchema(many=True)
         response = schema.dump(awards)
 
-        if response.errors:
-            return {"success": False, "errors": response.errors}, 400
-
-        count = len(response.data)
-        return {"success": True, "data": response.data, "meta": {"count": count}}
+        count = len(response)
+        return {"success": True, "data": response, "meta": {"count": count}}

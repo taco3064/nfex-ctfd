@@ -4,6 +4,7 @@ from typing import List  # noqa: I001
 
 from flask import abort, render_template, request, session, url_for
 from flask_restx import Namespace, Resource
+from marshmallow import ValidationError
 from sqlalchemy.sql import and_
 
 from CTFd.api.v1.helpers.request import validate_args
@@ -299,9 +300,10 @@ class ChallengeList(Resource):
 
         # Load data through schema for validation but not for insertion
         schema = ChallengeSchema()
-        response = schema.load(data)
-        if response.errors:
-            return {"success": False, "errors": response.errors}, 400
+        try:
+            response = schema.load(data)
+        except ValidationError as err:
+            return {"success": False, "errors": err.messages}, 400
 
         challenge_type = data.get("type", "standard")
 
@@ -372,10 +374,8 @@ class Challenge(Resource):
                 f"The underlying challenge type ({chal.type}) is not installed. This challenge can not be loaded.",
             )
 
-        tags = [
-            tag["value"] for tag in TagSchema("user", many=True).dump(chal.tags).data
-        ]
-        modules = ModuleSchema("user", many=True).dump(chal.modules).data
+        tags = [tag["value"] for tag in TagSchema("user", many=True).dump(chal.tags)]
+        modules = ModuleSchema("user", many=True).dump(chal.modules)
 
         if chal.requirements:
             requirements = chal.requirements.get("prerequisites", [])
@@ -630,9 +630,10 @@ class Challenge(Resource):
 
         # Load data through schema for validation but not for insertion
         schema = ChallengeSchema()
-        response = schema.load(data)
-        if response.errors:
-            return {"success": False, "errors": response.errors}, 400
+        try:
+            response = schema.load(data)
+        except ValidationError as err:
+            return {"success": False, "errors": err.messages}, 400
 
         challenge = Challenges.query.filter_by(id=challenge_id).first_or_404()
         challenge_class = get_chal_class(challenge.type)
@@ -1172,10 +1173,7 @@ class ChallengeHints(Resource):
         schema = HintSchema(many=True)
         response = schema.dump(hints)
 
-        if response.errors:
-            return {"success": False, "errors": response.errors}, 400
-
-        return {"success": True, "data": response.data}
+        return {"success": True, "data": response}
 
 
 @challenges_namespace.route("/<challenge_id>/flags")
@@ -1186,10 +1184,7 @@ class ChallengeFlags(Resource):
         schema = FlagSchema(many=True)
         response = schema.dump(flags)
 
-        if response.errors:
-            return {"success": False, "errors": response.errors}, 400
-
-        return {"success": True, "data": response.data}
+        return {"success": True, "data": response}
 
 
 @challenges_namespace.route("/<challenge_id>/requirements")
@@ -1221,9 +1216,6 @@ class ChallengeRatings(Resource):
         schema = RatingSchema(view="admin", many=True)
         ratings_data = schema.dump(paginated_ratings.items)
 
-        if ratings_data.errors:
-            return {"success": False, "errors": ratings_data.errors}, 400
-
         # Use cached utility function to get rating statistics for meta
         rating_info = get_rating_average_for_challenge_id(challenge_id)
 
@@ -1244,7 +1236,7 @@ class ChallengeRatings(Resource):
                 },
             },
             "success": True,
-            "data": ratings_data.data,
+            "data": ratings_data,
         }
 
     @check_challenge_visibility

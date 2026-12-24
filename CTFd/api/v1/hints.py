@@ -2,6 +2,7 @@ from typing import List
 
 from flask import abort, request
 from flask_restx import Namespace, Resource
+from marshmallow import ValidationError
 
 from CTFd.api.v1.helpers.request import validate_args
 from CTFd.api.v1.helpers.schemas import sqlalchemy_to_pydantic
@@ -73,10 +74,7 @@ class HintList(Resource):
         hints = Hints.query.filter_by(**query_args).filter(*filters).all()
         response = HintSchema(many=True, view="locked").dump(hints)
 
-        if response.errors:
-            return {"success": False, "errors": response.errors}, 400
-
-        return {"success": True, "data": response.data}
+        return {"success": True, "data": response}
 
     @admins_only
     @hints_namespace.doc(
@@ -92,17 +90,17 @@ class HintList(Resource):
     def post(self):
         req = request.get_json()
         schema = HintSchema(view="admin")
-        response = schema.load(req, session=db.session)
+        try:
+            response = schema.load(req, session=db.session)
+        except ValidationError as err:
+            return {"success": False, "errors": err.messages}, 400
 
-        if response.errors:
-            return {"success": False, "errors": response.errors}, 400
-
-        db.session.add(response.data)
+        db.session.add(response)
         db.session.commit()
 
-        response = schema.dump(response.data)
+        response = schema.dump(response)
 
-        return {"success": True, "data": response.data}
+        return {"success": True, "data": response}
 
 
 @hints_namespace.route("/<hint_id>")
@@ -145,7 +143,7 @@ class Hint(Resource):
                 # Allow admins to allow public CTFs to see free hints if they wish
                 if bool(get_config("hints_free_public_access", False)) is True:
                     response = HintSchema(view="unlocked").dump(hint)
-                    return {"success": True, "data": response.data}
+                    return {"success": True, "data": response}
                 else:
                     return (
                         {
@@ -198,10 +196,7 @@ class Hint(Resource):
 
         response = HintSchema(view=view).dump(hint)
 
-        if response.errors:
-            return {"success": False, "errors": response.errors}, 400
-
-        return {"success": True, "data": response.data}
+        return {"success": True, "data": response}
 
     @admins_only
     @hints_namespace.doc(
@@ -219,17 +214,17 @@ class Hint(Resource):
         req = request.get_json()
 
         schema = HintSchema(view="admin")
-        response = schema.load(req, instance=hint, partial=True, session=db.session)
+        try:
+            response = schema.load(req, instance=hint, partial=True, session=db.session)
+        except ValidationError as err:
+            return {"success": False, "errors": err.messages}, 400
 
-        if response.errors:
-            return {"success": False, "errors": response.errors}, 400
-
-        db.session.add(response.data)
+        db.session.add(response)
         db.session.commit()
 
-        response = schema.dump(response.data)
+        response = schema.dump(response)
 
-        return {"success": True, "data": response.data}
+        return {"success": True, "data": response}
 
     @admins_only
     @hints_namespace.doc(

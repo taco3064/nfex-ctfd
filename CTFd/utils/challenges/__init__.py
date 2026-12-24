@@ -71,10 +71,10 @@ def get_all_challenges(admin=False, field=None, q=None, **query_args):
             name=c.name,
             value=c.value,
             category=c.category,
-            tags=tag_schema.dump(c.tags).data,
+            tags=tag_schema.dump(c.tags),
             requirements=c.requirements,
             position=c.position,
-            modules=module_schema.dump(c.modules).data,
+            modules=module_schema.dump(c.modules),
         )
         results.append(ct)
     return results

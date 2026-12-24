@@ -375,7 +375,7 @@ requires-dist = [
     { name = "flask", specifier = "==3.1.3" },
     { name = "flask-babel", specifier = "==4.0.0" },
     { name = "flask-caching", specifier = "==2.5.1" },
-    { name = "flask-marshmallow", specifier = "==0.10.1" },
+    { name = "flask-marshmallow", specifier = "==1.6.0" },
     { name = "flask-migrate", specifier = "==4.1.0" },
     { name = "flask-restx", specifier = "==1.3.2" },
     { name = "flask-sqlalchemy", specifier = "==3.0.5" },
@@ -383,8 +383,8 @@ requires-dist = [
     { name = "gevent", specifier = "==26.9.0" },
     { name = "gunicorn", extras = ["gevent"], specifier = "==27.0.1" },
     { name = "jinja2", specifier = "==3.1.6" },
-    { name = "marshmallow", specifier = "==2.21.0" },
-    { name = "marshmallow-sqlalchemy", specifier = "==0.23.1" },
+    { name = "marshmallow", specifier = "==4.4.0" },
+    { name = "marshmallow-sqlalchemy", specifier = "==1.6.0" },
     { name = "maxminddb", specifier = "==3.3.0" },
     { name = "nh3", specifier = "==0.3.8" },
     { name = "passlib", specifier = "==1.9.6" },
@@ -527,16 +527,15 @@ wheels = [
 
 [[package]]
 name = "flask-marshmallow"
-version = "0.10.1"
+version = "1.6.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "flask" },
     { name = "marshmallow" },
-    { name = "six" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/dd/a5/039000dc291a405dbbc2c4b9dfc5e2c12181142e616b3915a171040db15f/flask-marshmallow-0.10.1.tar.gz", hash = "sha256:69e99e3a123393894884a032ae2d11e6bdf4519a505819b66cec7eda32057741", size = 32958, upload-time = "2019-05-05T23:14:29.527Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/c6/a4/6544d9a26effbeeb590ff10afec4a5bdb830f5a90e9d366469eb6e3edaaf/flask_marshmallow-1.6.0.tar.gz", hash = "sha256:2e72529c6a7fea2d3500df99ab85a28432a2d713c278989d59e52c2da2228db9", size = 39772, upload-time = "2026-11-29T18:43:05.854Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/68/4e/7456ef40aeb59e6332e7481705e2b2f27b01772710d9ea1839c2f6379dc2/flask_marshmallow-0.10.1-py2.py3-none-any.whl", hash = "sha256:4f507f883838b397638a3a36c7d36ee146b255a49db952f5d9de3f6f4522e8a8", size = 9727, upload-time = "2019-05-05T23:14:28.154Z" },
+    { url = "https://files.pythonhosted.org/packages/24/cc/21262df6589583b756d01f0d854e0ff7ee86785ce2c8af0431dcbda5d7a8/flask_marshmallow-1.6.0-py3-none-any.whl", hash = "sha256:a777073a621684aab125963ebb05c8e69b8e0c49d4af4834ed5d38e69cc1d717", size = 12123, upload-time = "2026-11-29T18:43:04.807Z" },
 ]
 
 [[package]]
@@ -767,24 +766,24 @@ wheels = [
 
 [[package]]
 name = "marshmallow"
-version = "2.21.0"
+version = "4.4.0"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/12/78/9503aeb70770388002b300b349922125ae31f44b237e048e280c4773596f/marshmallow-2.21.0.tar.gz", hash = "sha256:e9390c0c80437d7a02d84e3d1635dc20f37a8bcb149ca443d93791bdc683f28d", size = 152805, upload-time = "2020-03-05T12:45:45.925Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/0d/3e/2b75ae631789fc13191ab82bc08957af381c00fffc5fefc6248b719bc9d2/marshmallow-4.4.0.tar.gz", hash = "sha256:9e6ffa8511012ca89732324c1c253efd7b4d35632dcbdf80aa793fe01804af3e", size = 222228, upload-time = "2026-11-04T00:09:23.777Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/8d/5a/c8288b3fa34bfc5afeee56454db7c239b9d2f492c36172dafabf95c780af/marshmallow-2.21.0-py2.py3-none-any.whl", hash = "sha256:7cb1881a0fa84be4b5c1e301168236932c345f6910725f99905d636bfe93e9e9", size = 50195, upload-time = "2020-03-05T12:45:43.764Z" },
+    { url = "https://files.pythonhosted.org/packages/33/e7/07f4ba1b1053c565081a843782544e81a02302c9fe457c4a8e25196087af/marshmallow-4.4.0-py3-none-any.whl", hash = "sha256:03a882ff2eabb9a4e24b433c2949f359ef4d172a12fdc14cde10375fd55328b4", size = 53724, upload-time = "2026-11-04T00:09:22.005Z" },
 ]
 
 [[package]]
 name = "marshmallow-sqlalchemy"
-version = "0.23.1"
+version = "1.6.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "marshmallow" },
     { name = "sqlalchemy" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/ef/d0/3d02e6da1f678727689eece3a1e5bc2fe7039ae70546f7950eed761b1af9/marshmallow-sqlalchemy-0.23.1.tar.gz", hash = "sha256:0ef59c8da8da2e18e808e3880158049e9d72f3031c84cc804b6c533a0eb668a9", size = 53653, upload-time = "2020-05-30T16:49:17.261Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/a1/6d/097b9792559b6eef8c6c130d659be0ed8c9fe65b14ad4c425f6cfbc6e90c/marshmallow_sqlalchemy-1.6.0.tar.gz", hash = "sha256:adebc7e36a7ec5662de93b00b850b50e36f4e8fe67ccf6e9e8e5ff42a78b1696", size = 50981, upload-time = "2026-10-19T17:21:14.182Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/95/4e/6ac54e42c669d69a578ccad9f7d589ec208ced28975ae44f1c697410b453/marshmallow_sqlalchemy-0.23.1-py2.py3-none-any.whl", hash = "sha256:03a555b610bb307689b821b64e2416593ec21a85925c8c436c2cd08ebc6bb85e", size = 18379, upload-time = "2020-05-30T16:49:15.836Z" },
+    { url = "https://files.pythonhosted.org/packages/6f/ef/7bf44661d2983a6ccf34a886bd848a344726ab21a952fbfa6eb1501fe406/marshmallow_sqlalchemy-1.6.0-py3-none-any.whl", hash = "sha256:09ce8cddb9f8f2cf415261ea939542527f722943488b70a5ad69106486d259ea", size = 17715, upload-time = "2026-10-19T17:21:12.682Z" },
 ]
 
 [[package]]
