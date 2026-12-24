@@ -72,6 +72,8 @@ These names are gone, most of them ones that passlib had marked as deprecated, m
 
 - WTForms has been upgraded from 2.3.3 to 3.3.2. Plugin and theme authors should note:
   - Imports from `wtforms.fields.html5` must now come from `wtforms`, and imports from `wtforms.widgets.html5` from `wtforms.widgets`
+  - Other old names are gone: use `StringField` instead of `TextField`, `InputRequired` or `DataRequired` instead of the `Required` and `required` validators, and `markupsafe.Markup` instead of `wtforms.widgets.HTMLString`. `wtforms.widgets.escape_html`, `wtforms.compat` and `wtforms.ext` no longer exist
+  - The `field_flags` of a custom validator or widget must be a dictionary such as `{"required": True}`, not a tuple
   - Choices of select and radio fields should be `SelectChoice` objects. Tuples still work with 3.3 but are deprecated. A dictionary of choices works only with plain string labels, not translated ones
   - A theme that adds members to the team captain field should append `Forms.teams.SelectChoice(member.id, member.name)`. Appending a tuple still works with 3.3
   - Forms based on `BaseForm` still report `False` for the `required` flag of an optional field. A form based directly on `wtforms.Form` reports `None`
