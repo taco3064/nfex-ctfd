@@ -378,7 +378,7 @@ def import_ctf(backup, erase=True, ignore_overrides=False):
                                 try:
                                     # Attempt to convert anything to its original Python value
                                     entry["value"] = str(json.loads(value))
-                                except (json.JSONDecodeError, TypeError):
+                                except json.JSONDecodeError, TypeError:
                                     pass
                                 finally:
                                     # Dump the value into JSON if its mariadb or skip the conversion if not mariadb
@@ -387,7 +387,7 @@ def import_ctf(backup, erase=True, ignore_overrides=False):
 
                         try:
                             table.insert(entry)
-                        except (ProgrammingError, TypeError):
+                        except ProgrammingError, TypeError:
                             # PostgreSQL refuses every later statement until the
                             # failed one is rolled back
                             side_db.executable.rollback()

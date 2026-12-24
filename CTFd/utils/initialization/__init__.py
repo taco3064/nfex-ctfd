@@ -299,7 +299,7 @@ def init_request_processors(app):
             if track:
                 try:
                     db.session.commit()
-                except (InvalidRequestError, IntegrityError):
+                except InvalidRequestError, IntegrityError:
                     db.session.rollback()
                     db.session.close()
                     logout_user()

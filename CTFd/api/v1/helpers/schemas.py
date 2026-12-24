@@ -20,7 +20,7 @@ def _to_int(value: Any) -> int:
     # validation error, so a list or an object must not end in a TypeError
     try:
         return int(value)
-    except (TypeError, ValueError, OverflowError):
+    except TypeError, ValueError, OverflowError:
         raise ValueError("value is not a valid integer") from None
 
 

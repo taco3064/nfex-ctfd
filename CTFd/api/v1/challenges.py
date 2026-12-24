@@ -1305,7 +1305,7 @@ class ChallengeRatings(Resource):
 
         try:
             rating_value = int(data["value"])
-        except (ValueError, TypeError):
+        except ValueError, TypeError:
             return {
                 "success": False,
                 "errors": {"value": ["Rating value must be an integer"]},

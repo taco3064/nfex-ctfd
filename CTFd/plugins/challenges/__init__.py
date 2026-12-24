@@ -166,7 +166,7 @@ class BaseChallenge(object):
             if attr in ("initial", "minimum", "decay") and value is not None:
                 try:
                     value = float(value)
-                except (ValueError, TypeError):
+                except ValueError, TypeError:
                     db.session.rollback()
                     raise ChallengeUpdateException(f"Invalid input for '{attr}'")
             setattr(challenge, attr, value)

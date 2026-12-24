@@ -314,7 +314,7 @@ def integrations():
 
         try:
             state = unserialize(state, max_age=3600)
-        except (BadSignature, BadTimeSignature):
+        except BadSignature, BadTimeSignature:
             state = False
         except Exception:
             state = False
@@ -459,7 +459,7 @@ def files(path):
             try:
                 data = unserialize(token, max_age=3600)
             # The token isn't expired or broken
-            except (BadTimeSignature, SignatureExpired, BadSignature):
+            except BadTimeSignature, SignatureExpired, BadSignature:
                 abort(403)
 
             # Determine the user and team asking to download
