@@ -8,7 +8,7 @@
     "bash -c 'diff <(grep -v \"^#\" requirements.txt) <(uv export --quiet --frozen --no-dev --no-hashes --no-emit-project | grep -v \"^#\")'"
   ],
   "verify": {
-    "test": { "workflow": "test.yml" },
+    "test": { "workflow": "test.yml", "timeoutMinutes": 30 },
     "e2e": { "workflow": "e2e.yml" }
   },
   "models": {

@@ -40,6 +40,10 @@ jobs:
             image: mysql:8.0
             port: 3306
             url: mysql+pymysql://root:password@127.0.0.1:3306/ctfd
+            # The tests create and drop the database many times. Durability only
+            # slows that down here.
+            options: --tmpfs /var/lib/mysql
+            arguments: --skip-log-bin --innodb-flush-log-at-trx-commit=0
           - database: mariadb
             image: mariadb:10.11
             port: 3306
@@ -65,11 +69,15 @@ jobs:
         env:
           IMAGE: ${{ matrix.image }}
           PORT: ${{ matrix.port }}
+          OPTIONS: ${{ matrix.options }}
+          ARGUMENTS: ${{ matrix.arguments }}
         run: |
-          docker run --detach --name database --publish "$PORT:$PORT" \
+          # OPTIONS and ARGUMENTS hold several words, so they stay unquoted.
+          # shellcheck disable=SC2086
+          docker run --detach $OPTIONS --name database --publish "$PORT:$PORT" \
             --env MYSQL_ROOT_PASSWORD=password \
             --env POSTGRES_PASSWORD=password \
-            "$IMAGE"
+            "$IMAGE" $ARGUMENTS
           # Both images restart the server once while they initialise it, so it must
           # answer over TCP, which it does only after that.
           for _ in $(seq 60); do
