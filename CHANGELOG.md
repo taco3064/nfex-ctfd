@@ -30,6 +30,13 @@
 - `pre_load`, `post_dump` and other hooks must accept `**kwargs` and return the data. Checks must raise `ValidationError`; returning `False` no longer fails them
 - `ValidationError(..., field_names=[...])` is silently ignored; use `field_name="..."`. `only` takes a list, and `fields.Pluck` gives a single value
 - `UserSchema` and `TeamSchema` used without a view no longer contain `field_entries`
+- SQLAlchemy is now 2.1, Flask-SQLAlchemy 3.1, SQLAlchemy-Utils 0.43 and dataset 2.0. See the SQLAlchemy [2.0](https://docs.sqlalchemy.org/en/21/changelog/migration_20.html) and [2.1](https://docs.sqlalchemy.org/en/21/changelog/migration_21.html) migration guides. `Model.query` still works
+- Wrap plain SQL in `sqlalchemy.text()`, in plugin migrations too. `engine.execute()` is gone; use `with engine.begin() as conn:`
+- Commit the changes you make on your own connection. Plugin migrations run through `CTFd.plugins.migrations.upgrade` are committed for you, and Alembic's `autocommit_block()` still works in them
+- `select([a, b])` is now `select(a, b)`, and `load_only("id")` is now `load_only(Model.id)`. Where you used a row as a dictionary, use `row._mapping`
+- `str(url)` hides the password of a database URL. Use `url.render_as_string(hide_password=False)` to connect
+- A plugin that opens its own PostgreSQL connection should read `SQLALCHEMY_DATABASE_URI` from the app settings, or name `postgresql+psycopg2://` itself
+- The top-level names `BaseQuery` and `Pagination` of `flask_sqlalchemy` are gone. `banal` is no longer installed
 
 **Plugins that use SQLAlchemy-Utils directly**
 
@@ -97,6 +104,10 @@ bcrypt is now 5.1.0. Passwords of CTFd accounts and teams are not affected, and 
 - With `rediss://`, the server's certificate must now name the Redis host. Where that is not possible, add `?ssl_check_hostname=False` to `REDIS_URL`
 - A Redis server that does not answer within 5 seconds now causes an error. `?socket_timeout=` in `REDIS_URL` changes the limit
 - Redis servers older than version 6 still work, but a warning is logged for each new connection. `?protocol=2` in `REDIS_URL` avoids it
+- `postgres://` and `postgresql://` database URLs keep using psycopg2
+- A `%` in the database name or SQLite path of `DATABASE_URL` must now be written as `%25`
+- A database password that contains `%` followed by two hex digits now works
+- Right after the upgrade the log may show errors about cached entries. They are harmless and stop within five minutes
 
 **Dependencies**
 
