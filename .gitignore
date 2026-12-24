@@ -57,9 +57,6 @@ target/
 # JS
 node_modules/
 
-# Flask Profiler files
-flask_profiler.sql
-
 # Editors / OS
 .idea/
 .vscode/

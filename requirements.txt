@@ -165,7 +165,6 @@ setuptools==83.0.0
     #   zope-interface
 six==1.17.0
     # via
-    #   ctfd
     #   flask-marshmallow
     #   python-dateutil
 sqlalchemy==1.4.54

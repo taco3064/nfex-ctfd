@@ -1,3 +1,13 @@
+# Unreleased
+
+**Plugins**
+
+- `six` is no longer a direct dependency of CTFd. It is still installed through other packages for now, but a plugin that imports it must list it in the plugin's own `requirements.txt`, which the container image installs
+
+**Miscellaneous**
+
+- `serve.py --profile` now uses only the debug toolbar; `flask_profiler` and its `/flask-profiler/` page are removed
+
 # 3.8.9 / 2026-10-21
 
 **Security**

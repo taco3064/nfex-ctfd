@@ -39,7 +39,6 @@ dependencies = [
     "Flask-Babel==2.0.0",
     "Pillow==13.0.0",
     "cffi==2.1.1",
-    "six==1.17.0",
     "urllib3==2.8.0",
     "pynacl==1.6.2",
 ]
@@ -54,7 +53,6 @@ dev = [
     "coverage==7.16.1",
     "psycopg2-binary==2.9.13",
     "moto==5.2.7",
-    "flask_profiler==1.8.1",
     "flask-debugtoolbar==0.15.1",
     "Faker==40.69.0",
     "ruff==0.16.8",
