@@ -1,5 +1,7 @@
 import re
 
+from sqlalchemy import func, select
+
 from CTFd.models import Users
 from tests.helpers import (
     create_ctfd,
@@ -58,7 +60,11 @@ def test_admin_statistics_numbers_in_users_mode():
         page = r.get_data(as_text=True)
 
         # The admin, two players and the hidden player
-        assert get_statistic(page, "users") == Users.query.count() == 4
+        assert (
+            get_statistic(page, "users")
+            == app.db.session.scalar(select(func.count()).select_from(Users))
+            == 4
+        )
         # 10.0.0.1, 10.0.0.2, the missing address and the admin's own address
         assert get_statistic(page, "IPs") == 4
         assert get_statistic(page, "points") == 150

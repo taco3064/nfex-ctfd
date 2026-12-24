@@ -4,6 +4,7 @@
 from unittest.mock import patch
 
 from freezegun import freeze_time
+from sqlalchemy import func, select
 
 from CTFd.models import Users, db
 from CTFd.utils import get_config, set_config
@@ -16,7 +17,7 @@ def test_register_user():
     app = create_ctfd()
     with app.app_context():
         register_user(app)
-        user_count = Users.query.count()
+        user_count = db.session.scalar(select(func.count()).select_from(Users))
         assert user_count == 2  # There's the admin user and the created user
     destroy_ctfd(app)
 
@@ -26,7 +27,7 @@ def test_register_unicode_user():
     app = create_ctfd()
     with app.app_context():
         register_user(app, name="你好")
-        user_count = Users.query.count()
+        user_count = db.session.scalar(select(func.count()).select_from(Users))
         assert user_count == 2  # There's the admin user and the created user
     destroy_ctfd(app)
 
@@ -56,7 +57,7 @@ def test_register_duplicate_username():
             password="password",
             raise_for_error=False,
         )
-        user_count = Users.query.count()
+        user_count = db.session.scalar(select(func.count()).select_from(Users))
         assert user_count == 2  # There's the admin user and the first created user
     destroy_ctfd(app)
 
@@ -79,7 +80,7 @@ def test_register_duplicate_email():
             password="password",
             raise_for_error=False,
         )
-        user_count = Users.query.count()
+        user_count = db.session.scalar(select(func.count()).select_from(Users))
         assert user_count == 2  # There's the admin user and the first created user
     destroy_ctfd(app)
 
@@ -94,16 +95,16 @@ def test_register_whitelisted_email():
         register_user(
             app, name="not_whitelisted", email="user@nope.com", raise_for_error=False
         )
-        assert Users.query.count() == 1
+        assert db.session.scalar(select(func.count()).select_from(Users)) == 1
 
         register_user(app, name="user1", email="user@whitelisted.com")
-        assert Users.query.count() == 2
+        assert db.session.scalar(select(func.count()).select_from(Users)) == 2
 
         register_user(app, name="user2", email="user@whitelisted.org")
-        assert Users.query.count() == 3
+        assert db.session.scalar(select(func.count()).select_from(Users)) == 3
 
         register_user(app, name="user3", email="user@whitelisted.net")
-        assert Users.query.count() == 4
+        assert db.session.scalar(select(func.count()).select_from(Users)) == 4
     destroy_ctfd(app)
 
 
@@ -117,16 +118,16 @@ def test_register_blacklisted_email():
         register_user(
             app, name="blacklisted", email="user@blacklisted.com", raise_for_error=False
         )
-        assert Users.query.count() == 1
+        assert db.session.scalar(select(func.count()).select_from(Users)) == 1
 
         register_user(app, name="user1", email="user@yep.com")
-        assert Users.query.count() == 2
+        assert db.session.scalar(select(func.count()).select_from(Users)) == 2
 
         register_user(app, name="user2", email="user@yay.org")
-        assert Users.query.count() == 3
+        assert db.session.scalar(select(func.count()).select_from(Users)) == 3
 
         register_user(app, name="user3", email="user@yipee.net")
-        assert Users.query.count() == 4
+        assert db.session.scalar(select(func.count()).select_from(Users)) == 4
     destroy_ctfd(app)
 
 
@@ -227,7 +228,9 @@ def test_expired_confirmation_links():
             "Your confirmation link is invalid, please generate a new one"
             in r.get_data(as_text=True)
         )
-        user = Users.query.filter_by(email="user@user.com").first()
+        user = db.session.scalars(
+            select(Users).filter_by(email="user@user.com").limit(1)
+        ).first()
         assert user.verified is not True
     destroy_ctfd(app)
 
@@ -254,7 +257,9 @@ def test_invalid_confirmation_links():
             "Your confirmation link is invalid, please generate a new one"
             in r.get_data(as_text=True)
         )
-        user = Users.query.filter_by(email="user@user.com").first()
+        user = db.session.scalars(
+            select(Users).filter_by(email="user@user.com").limit(1)
+        ).first()
         assert user.verified is not True
     destroy_ctfd(app)
 
@@ -336,7 +341,9 @@ def test_user_can_confirm_email(mock_smtp):
         register_user(app, name="user1", email="user@user.com")
 
         # Teams are not verified by default
-        user = Users.query.filter_by(email="user@user.com").first()
+        user = db.session.scalars(
+            select(Users).filter_by(email="user@user.com").limit(1)
+        ).first()
         assert user.verified is False
 
         client = login_as_user(app, name="user1", password="password")
@@ -363,7 +370,9 @@ def test_user_can_confirm_email(mock_smtp):
             assert r.location == "/challenges"
 
             # The team is now verified
-            user = Users.query.filter_by(email="user@user.com").first()
+            user = db.session.scalars(
+                select(Users).filter_by(email="user@user.com").limit(1)
+            ).first()
             assert user.verified is True
 
             r = client.get("http://localhost/confirm")
@@ -431,7 +440,9 @@ def test_user_can_reset_password(mock_smtp):
             )
 
             # Get user's original password
-            user = Users.query.filter_by(email="user@user.com").first()
+            user = db.session.scalars(
+                select(Users).filter_by(email="user@user.com").limit(1)
+            ).first()
 
             # Build the POST data
             with client.session_transaction() as sess:
@@ -447,7 +458,9 @@ def test_user_can_reset_password(mock_smtp):
             )
 
             # Make sure that the user's password changed
-            user = Users.query.filter_by(email="user@user.com").first()
+            user = db.session.scalars(
+                select(Users).filter_by(email="user@user.com").limit(1)
+            ).first()
             assert verify_password("passwordtwo", user.password)
     destroy_ctfd(app)
 
@@ -457,7 +470,7 @@ def test_banned_user():
     with app.app_context():
         register_user(app)
         client = login_as_user(app)
-        user = Users.query.filter_by(id=2).first()
+        user = db.session.scalars(select(Users).filter_by(id=2).limit(1)).first()
         user.banned = True
         db.session.commit()
 
@@ -566,7 +579,7 @@ def test_registration_password_minimum_length():
             assert r.status_code == 200  # Should stay on registration page
 
             # Verify user was not created
-            user_count = Users.query.count()
+            user_count = db.session.scalar(select(func.count()).select_from(Users))
             assert user_count == 1  # Only admin user exists
 
             # Attempt registration with password meeting minimum length
@@ -576,7 +589,7 @@ def test_registration_password_minimum_length():
             assert r.location.startswith("/challenges")
 
             # Verify user was created
-            user_count = Users.query.count()
+            user_count = db.session.scalar(select(func.count()).select_from(Users))
             assert user_count == 2  # Admin user + new user
 
         # Test with minimum length set to 0 (disabled)
@@ -599,7 +612,7 @@ def test_registration_password_minimum_length():
             assert r.location.startswith("/challenges")
 
             # Verify user was created
-            user_count = Users.query.count()
+            user_count = db.session.scalar(select(func.count()).select_from(Users))
             assert user_count == 3  # Admin user + 2 new users
     destroy_ctfd(app)
 
@@ -615,7 +628,9 @@ def test_user_change_password_required():
         register_user(
             app, name="testuser", email="test@example.com", password="oldpassword"
         )
-        user = Users.query.filter_by(name="testuser").first()
+        user = db.session.scalars(
+            select(Users).filter_by(name="testuser").limit(1)
+        ).first()
         user.change_password = True
         db.session.commit()
 
@@ -681,7 +696,9 @@ def test_user_change_password_required():
             assert r.status_code == 302  # Should redirect after successful reset
 
             # Verify the password was actually changed and change_password flag was cleared
-            user = Users.query.filter_by(name="testuser").first()
+            user = db.session.scalars(
+                select(Users).filter_by(name="testuser").limit(1)
+            ).first()
             assert user.change_password is False
             assert verify_password("newpassword123", user.password)
 
@@ -734,7 +751,7 @@ def test_admin_can_set_change_password_via_api():
         assert response_data["success"] is True
         user_id = response_data["data"]["id"]
 
-        user = Users.query.filter_by(id=user_id).first()
+        user = db.session.scalars(select(Users).filter_by(id=user_id).limit(1)).first()
         assert user is not None
         assert user.change_password is True
 
@@ -743,7 +760,7 @@ def test_admin_can_set_change_password_via_api():
         assert r.status_code == 200
 
         # Verify the change_password was updated
-        user = Users.query.filter_by(id=user_id).first()
+        user = db.session.scalars(select(Users).filter_by(id=user_id).limit(1)).first()
         assert user.change_password is False
 
         # Test that non-admin users cannot set change_password via API
@@ -751,7 +768,9 @@ def test_admin_can_set_change_password_via_api():
         normal_client = login_as_user(app, name="normaluser", password="password")
 
         # Try to modify change_password on their own account (should fail)
-        normal_user = Users.query.filter_by(name="normaluser").first()
+        normal_user = db.session.scalars(
+            select(Users).filter_by(name="normaluser").limit(1)
+        ).first()
         r = normal_client.patch(
             f"/api/v1/users/{normal_user.id}",
             json={
@@ -762,7 +781,9 @@ def test_admin_can_set_change_password_via_api():
         assert r.status_code == 403  # Forbidden
 
         # Verify that change_password was not modified
-        normal_user = Users.query.filter_by(name="normaluser").first()
+        normal_user = db.session.scalars(
+            select(Users).filter_by(name="normaluser").limit(1)
+        ).first()
         assert normal_user.change_password is False
 
         # Also test via the /me endpoint
@@ -776,7 +797,9 @@ def test_admin_can_set_change_password_via_api():
         assert r.status_code == 200
 
         # Verify that change_password was still not modified
-        normal_user = Users.query.filter_by(name="normaluser").first()
+        normal_user = db.session.scalars(
+            select(Users).filter_by(name="normaluser").limit(1)
+        ).first()
         assert normal_user.change_password is False
 
     destroy_ctfd(app)

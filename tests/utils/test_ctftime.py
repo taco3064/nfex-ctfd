@@ -2,6 +2,7 @@ from datetime import datetime as DateTime
 from datetime import timezone as TimeZone
 
 import pytest
+from sqlalchemy import func, select
 
 from CTFd.models import Solves
 from CTFd.utils.dates import (
@@ -45,7 +46,7 @@ def test_ctftime_prevents_accessing_challenges_before_ctf():
                 r = client.get("/api/v1/challenges/{}".format(chal_id), data=data)
                 data = r.get_data(as_text=True)
                 assert r.status_code == 403
-            solve_count = app.db.session.query(app.db.func.count(Solves.id)).first()[0]
+            solve_count = app.db.session.scalar(select(func.count(Solves.id)))
             assert solve_count == 0
     destroy_ctfd(app)
 
@@ -110,7 +111,7 @@ def test_ctftime_allows_accessing_challenges_during_ctf():
                     }
                 r = client.post("/api/v1/challenges/attempt", data=data)
                 assert r.status_code == 200
-            solve_count = app.db.session.query(app.db.func.count(Solves.id)).first()[0]
+            solve_count = app.db.session.scalar(select(func.count(Solves.id)))
             assert solve_count == 1
     destroy_ctfd(app)
 
@@ -138,7 +139,7 @@ def test_ctftime_prevents_accessing_challenges_after_ctf():
                     }
                 r = client.post("/api/v1/challenges/attempt", data=data)
                 assert r.status_code == 403
-            solve_count = app.db.session.query(app.db.func.count(Solves.id)).first()[0]
+            solve_count = app.db.session.scalar(select(func.count(Solves.id)))
             assert solve_count == 0
     destroy_ctfd(app)
 

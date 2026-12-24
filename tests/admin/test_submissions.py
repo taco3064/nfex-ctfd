@@ -1,3 +1,5 @@
+from sqlalchemy import select
+
 from CTFd.models import Users
 from tests.helpers import (
     create_ctfd,
@@ -13,7 +15,7 @@ def test_browse_admin_submissions():
     app = create_ctfd()
     with app.app_context():
         register_user(app, name="RegisteredUser")
-        user = Users.query.filter_by(id=2).first()
+        user = app.db.session.scalars(select(Users).filter_by(id=2).limit(1)).first()
         simulate_user_activity(app.db, user)
 
         admin = login_as_user(app, name="admin", password="password")

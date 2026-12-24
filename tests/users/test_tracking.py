@@ -1,3 +1,5 @@
+from sqlalchemy import func, select
+
 from CTFd.models import Tracking
 from tests.helpers import (
     create_ctfd,
@@ -17,7 +19,12 @@ def test_tracking_records_user_agent():
             client.get("/challenges", headers={"User-Agent": "Browser/1.0"})
 
         assert (
-            Tracking.query.filter_by(user_id=2, user_agent="Browser/1.0").count() == 1
+            app.db.session.scalar(
+                select(func.count())
+                .select_from(Tracking)
+                .filter_by(user_id=2, user_agent="Browser/1.0")
+            )
+            == 1
         )
     destroy_ctfd(app)
 
@@ -35,16 +42,36 @@ def test_tracking_new_user_agent_creates_new_entry():
             client.get("/challenges", headers={"User-Agent": long_user_agent})
 
         user_agents = {
-            t.user_agent for t in Tracking.query.filter_by(user_id=2, type=None)
+            t.user_agent
+            for t in app.db.session.scalars(
+                select(Tracking).filter_by(user_id=2, type=None)
+            )
         }
         assert {"Browser/1.0", "Browser/2.0", "A" * 256} <= user_agents
         assert (
-            Tracking.query.filter_by(user_id=2, user_agent="Browser/1.0").count() == 1
+            app.db.session.scalar(
+                select(func.count())
+                .select_from(Tracking)
+                .filter_by(user_id=2, user_agent="Browser/1.0")
+            )
+            == 1
         )
         assert (
-            Tracking.query.filter_by(user_id=2, user_agent="Browser/2.0").count() == 1
+            app.db.session.scalar(
+                select(func.count())
+                .select_from(Tracking)
+                .filter_by(user_id=2, user_agent="Browser/2.0")
+            )
+            == 1
         )
-        assert Tracking.query.filter_by(user_id=2, user_agent="A" * 256).count() == 1
+        assert (
+            app.db.session.scalar(
+                select(func.count())
+                .select_from(Tracking)
+                .filter_by(user_id=2, user_agent="A" * 256)
+            )
+            == 1
+        )
     destroy_ctfd(app)
 
 
@@ -60,8 +87,10 @@ def test_tracking_challenge_open_records_user_agent():
             )
             assert r.status_code == 200
 
-        track = Tracking.query.filter_by(
-            user_id=2, type="challenges.open", target=1
+        track = app.db.session.scalars(
+            select(Tracking)
+            .filter_by(user_id=2, type="challenges.open", target=1)
+            .limit(1)
         ).first()
         assert track.user_agent == "Browser/1.0"
     destroy_ctfd(app)
@@ -81,7 +110,9 @@ def test_tracking_user_agent_exact_match():
         for user_agent in user_agents:
             tracks = [
                 t
-                for t in Tracking.query.filter_by(user_id=2, type=None).all()
+                for t in app.db.session.scalars(
+                    select(Tracking).filter_by(user_id=2, type=None)
+                ).all()
                 if t.user_agent == user_agent
             ]
             assert len(tracks) == 1

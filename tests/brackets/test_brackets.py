@@ -1,3 +1,5 @@
+from sqlalchemy import func, select
+
 from CTFd.models import Teams, Users
 from tests.helpers import (
     create_ctfd,
@@ -25,11 +27,25 @@ def test_require_bracket_on_register():
                 }
             client.post("/register", data=data)
             login_as_user(app, raise_for_error=False)
-            assert Users.query.filter_by(email="user@examplectf.com").count() == 0
+            assert (
+                app.db.session.scalar(
+                    select(func.count())
+                    .select_from(Users)
+                    .filter_by(email="user@examplectf.com")
+                )
+                == 0
+            )
             data["bracket_id"] = 1
             client.post("/register", data=data)
             login_as_user(app, raise_for_error=True)
-            assert Users.query.filter_by(email="user@examplectf.com").count() == 1
+            assert (
+                app.db.session.scalar(
+                    select(func.count())
+                    .select_from(Users)
+                    .filter_by(email="user@examplectf.com")
+                )
+                == 1
+            )
     destroy_ctfd(app)
 
 
@@ -50,10 +66,15 @@ def test_require_team_bracket_on_register():
                 }
             # Test that a team is not created
             client.post("/teams/new", data=data)
-            assert Teams.query.count() == 0
+            assert app.db.session.scalar(select(func.count()).select_from(Teams)) == 0
 
             # Test that the team is now created
             data["bracket_id"] = 1
             client.post("/teams/new", data=data)
-            assert Teams.query.filter_by(id=1).first().bracket_id == 1
+            assert (
+                app.db.session.scalars(select(Teams).filter_by(id=1).limit(1))
+                .first()
+                .bracket_id
+                == 1
+            )
     destroy_ctfd(app)

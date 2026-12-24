@@ -23,6 +23,7 @@ from unittest.mock import patch
 import pytest
 import redis
 from freezegun import freeze_time
+from sqlalchemy import select, update
 
 from CTFd.config import TestingConfig
 from CTFd.models import Users
@@ -128,8 +129,10 @@ def stored_app(backend, redis_db):
 
 def add_account(app):
     register_user(app, name=NAME, email=EMAIL)
-    # A query update keeps the hash as is; assigning the attribute hashes again
-    Users.query.filter_by(id=2).update({"password": PASSWORD_HASH})
+    # A bulk update keeps the hash as is; assigning the attribute hashes again
+    app.db.session.execute(
+        update(Users).filter_by(id=2).values({"password": PASSWORD_HASH})
+    )
     app.db.session.commit()
 
 
@@ -162,7 +165,7 @@ def test_stored_session_stays_signed_in(backend):
             content_type="application/json",
         )
         assert r.status_code == 200
-        user = Users.query.filter_by(id=2).first()
+        user = app.db.session.scalars(select(Users).filter_by(id=2).limit(1)).first()
         assert user.website == "https://veteran.example.com"
 
         # Control: a session id that was not signed does not sign anyone in
@@ -183,13 +186,23 @@ def test_stored_confirmation_link_is_accepted(mock_smtp, backend):
     with stored_app(backend, redis_db=8) as (app, store):
         use_mail()
         set_config("verify_emails", True)
-        assert Users.query.filter_by(id=2).first().verified is False
+        assert (
+            app.db.session.scalars(select(Users).filter_by(id=2).limit(1))
+            .first()
+            .verified
+            is False
+        )
 
         store(CONFIRM_ENTRY)
         with app.test_client() as client:
             r = client.get(CONFIRM_LINK)
         assert r.status_code == 302
-        assert Users.query.filter_by(id=2).first().verified is True
+        assert (
+            app.db.session.scalars(select(Users).filter_by(id=2).limit(1))
+            .first()
+            .verified
+            is True
+        )
 
 
 @patch("smtplib.SMTP")

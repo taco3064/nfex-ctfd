@@ -1,5 +1,7 @@
 import random
 
+from sqlalchemy import func, select
+
 from CTFd.models import (
     Awards,
     Challenges,
@@ -66,16 +68,20 @@ def test_reset():
                 page_id=1,
             )
 
-        assert Users.query.count() == 11  # 11 because of the first admin user
-        assert Challenges.query.count() == 10
         assert (
-            Files.query.count() == 15
+            app.db.session.scalar(select(func.count()).select_from(Users)) == 11
+        )  # 11 because of the first admin user
+        assert app.db.session.scalar(select(func.count()).select_from(Challenges)) == 10
+        assert (
+            app.db.session.scalar(select(func.count()).select_from(Files)) == 15
         )  # This should be 11 because ChallengeFiles=10 and PageFiles=5
-        assert Flags.query.count() == 10
-        assert Hints.query.count() == 10
-        assert Submissions.query.count() == 20
-        assert Pages.query.count() == 1
-        assert Tracking.query.count() == 10
+        assert app.db.session.scalar(select(func.count()).select_from(Flags)) == 10
+        assert app.db.session.scalar(select(func.count()).select_from(Hints)) == 10
+        assert (
+            app.db.session.scalar(select(func.count()).select_from(Submissions)) == 20
+        )
+        assert app.db.session.scalar(select(func.count()).select_from(Pages)) == 1
+        assert app.db.session.scalar(select(func.count()).select_from(Tracking)) == 10
 
         client = login_as_user(app, name="admin", password="password")
 
@@ -83,55 +89,57 @@ def test_reset():
             data = {"nonce": sess.get("nonce"), "pages": "on"}
             r = client.post("/admin/reset", data=data)
             assert r.location.endswith("/admin/statistics")
-        assert Pages.query.count() == 0
-        assert Users.query.count() == 11
-        assert Challenges.query.count() == 10
-        assert Tracking.query.count() == 11
-        assert Files.query.count() == 10
+        assert app.db.session.scalar(select(func.count()).select_from(Pages)) == 0
+        assert app.db.session.scalar(select(func.count()).select_from(Users)) == 11
+        assert app.db.session.scalar(select(func.count()).select_from(Challenges)) == 10
+        assert app.db.session.scalar(select(func.count()).select_from(Tracking)) == 11
+        assert app.db.session.scalar(select(func.count()).select_from(Files)) == 10
 
         with client.session_transaction() as sess:
             data = {"nonce": sess.get("nonce"), "notifications": "on"}
             r = client.post("/admin/reset", data=data)
             assert r.location.endswith("/admin/statistics")
-        assert Notifications.query.count() == 0
-        assert Users.query.count() == 11
-        assert Challenges.query.count() == 10
-        assert Tracking.query.count() == 11
+        assert (
+            app.db.session.scalar(select(func.count()).select_from(Notifications)) == 0
+        )
+        assert app.db.session.scalar(select(func.count()).select_from(Users)) == 11
+        assert app.db.session.scalar(select(func.count()).select_from(Challenges)) == 10
+        assert app.db.session.scalar(select(func.count()).select_from(Tracking)) == 11
 
         with client.session_transaction() as sess:
             data = {"nonce": sess.get("nonce"), "challenges": "on"}
             r = client.post("/admin/reset", data=data)
             assert r.location.endswith("/admin/statistics")
-        assert Challenges.query.count() == 0
-        assert Flags.query.count() == 0
-        assert Hints.query.count() == 0
-        assert Files.query.count() == 0
-        assert Tags.query.count() == 0
-        assert Users.query.count() == 11
-        assert Tracking.query.count() == 11
+        assert app.db.session.scalar(select(func.count()).select_from(Challenges)) == 0
+        assert app.db.session.scalar(select(func.count()).select_from(Flags)) == 0
+        assert app.db.session.scalar(select(func.count()).select_from(Hints)) == 0
+        assert app.db.session.scalar(select(func.count()).select_from(Files)) == 0
+        assert app.db.session.scalar(select(func.count()).select_from(Tags)) == 0
+        assert app.db.session.scalar(select(func.count()).select_from(Users)) == 11
+        assert app.db.session.scalar(select(func.count()).select_from(Tracking)) == 11
 
         with client.session_transaction() as sess:
             data = {"nonce": sess.get("nonce"), "submissions": "on"}
             r = client.post("/admin/reset", data=data)
             assert r.location.endswith("/admin/statistics")
-        assert Submissions.query.count() == 0
-        assert Solves.query.count() == 0
-        assert Fails.query.count() == 0
-        assert Awards.query.count() == 0
-        assert Unlocks.query.count() == 0
-        assert Users.query.count() == 11
-        assert Challenges.query.count() == 0
-        assert Flags.query.count() == 0
-        assert Tracking.query.count() == 0
+        assert app.db.session.scalar(select(func.count()).select_from(Submissions)) == 0
+        assert app.db.session.scalar(select(func.count()).select_from(Solves)) == 0
+        assert app.db.session.scalar(select(func.count()).select_from(Fails)) == 0
+        assert app.db.session.scalar(select(func.count()).select_from(Awards)) == 0
+        assert app.db.session.scalar(select(func.count()).select_from(Unlocks)) == 0
+        assert app.db.session.scalar(select(func.count()).select_from(Users)) == 11
+        assert app.db.session.scalar(select(func.count()).select_from(Challenges)) == 0
+        assert app.db.session.scalar(select(func.count()).select_from(Flags)) == 0
+        assert app.db.session.scalar(select(func.count()).select_from(Tracking)) == 0
 
         with client.session_transaction() as sess:
             data = {"nonce": sess.get("nonce"), "accounts": "on"}
             r = client.post("/admin/reset", data=data)
             assert r.location.endswith("/setup")
-        assert Users.query.count() == 0
-        assert Solves.query.count() == 0
-        assert Fails.query.count() == 0
-        assert Tracking.query.count() == 0
+        assert app.db.session.scalar(select(func.count()).select_from(Users)) == 0
+        assert app.db.session.scalar(select(func.count()).select_from(Solves)) == 0
+        assert app.db.session.scalar(select(func.count()).select_from(Fails)) == 0
+        assert app.db.session.scalar(select(func.count()).select_from(Tracking)) == 0
     destroy_ctfd(app)
 
 
@@ -176,19 +184,21 @@ def test_reset_team_mode():
                 page_id=1,
             )
 
-        assert Teams.query.count() == 10
+        assert app.db.session.scalar(select(func.count()).select_from(Teams)) == 10
         # 10 random users, 40 users (10 teams * 4), 1 admin user
-        assert Users.query.count() == 51
-        assert Challenges.query.count() == 10
+        assert app.db.session.scalar(select(func.count()).select_from(Users)) == 51
+        assert app.db.session.scalar(select(func.count()).select_from(Challenges)) == 10
         assert (
-            Files.query.count() == 15
+            app.db.session.scalar(select(func.count()).select_from(Files)) == 15
         )  # This should be 11 because ChallengeFiles=10 and PageFiles=5
-        assert Flags.query.count() == 10
-        assert Hints.query.count() == 10
-        assert Submissions.query.count() == 20
-        assert Solves.query.count() == 10
-        assert Fails.query.count() == 10
-        assert Tracking.query.count() == 10
+        assert app.db.session.scalar(select(func.count()).select_from(Flags)) == 10
+        assert app.db.session.scalar(select(func.count()).select_from(Hints)) == 10
+        assert (
+            app.db.session.scalar(select(func.count()).select_from(Submissions)) == 20
+        )
+        assert app.db.session.scalar(select(func.count()).select_from(Solves)) == 10
+        assert app.db.session.scalar(select(func.count()).select_from(Fails)) == 10
+        assert app.db.session.scalar(select(func.count()).select_from(Tracking)) == 10
 
         client = login_as_user(app, name="admin", password="password")
 
@@ -196,58 +206,60 @@ def test_reset_team_mode():
             data = {"nonce": sess.get("nonce"), "pages": "on"}
             r = client.post("/admin/reset", data=data)
             assert r.location.endswith("/admin/statistics")
-        assert Pages.query.count() == 0
-        assert Teams.query.count() == 10
-        assert Users.query.count() == 51
-        assert Challenges.query.count() == 10
-        assert Tracking.query.count() == 11
-        assert Files.query.count() == 10
+        assert app.db.session.scalar(select(func.count()).select_from(Pages)) == 0
+        assert app.db.session.scalar(select(func.count()).select_from(Teams)) == 10
+        assert app.db.session.scalar(select(func.count()).select_from(Users)) == 51
+        assert app.db.session.scalar(select(func.count()).select_from(Challenges)) == 10
+        assert app.db.session.scalar(select(func.count()).select_from(Tracking)) == 11
+        assert app.db.session.scalar(select(func.count()).select_from(Files)) == 10
 
         with client.session_transaction() as sess:
             data = {"nonce": sess.get("nonce"), "notifications": "on"}
             r = client.post("/admin/reset", data=data)
             assert r.location.endswith("/admin/statistics")
-        assert Notifications.query.count() == 0
-        assert Teams.query.count() == 10
-        assert Users.query.count() == 51
-        assert Challenges.query.count() == 10
-        assert Tracking.query.count() == 11
+        assert (
+            app.db.session.scalar(select(func.count()).select_from(Notifications)) == 0
+        )
+        assert app.db.session.scalar(select(func.count()).select_from(Teams)) == 10
+        assert app.db.session.scalar(select(func.count()).select_from(Users)) == 51
+        assert app.db.session.scalar(select(func.count()).select_from(Challenges)) == 10
+        assert app.db.session.scalar(select(func.count()).select_from(Tracking)) == 11
 
         with client.session_transaction() as sess:
             data = {"nonce": sess.get("nonce"), "challenges": "on"}
             r = client.post("/admin/reset", data=data)
             assert r.location.endswith("/admin/statistics")
-        assert Challenges.query.count() == 0
-        assert Flags.query.count() == 0
-        assert Hints.query.count() == 0
-        assert Files.query.count() == 0
-        assert Tags.query.count() == 0
-        assert Teams.query.count() == 10
-        assert Users.query.count() == 51
-        assert Tracking.query.count() == 11
+        assert app.db.session.scalar(select(func.count()).select_from(Challenges)) == 0
+        assert app.db.session.scalar(select(func.count()).select_from(Flags)) == 0
+        assert app.db.session.scalar(select(func.count()).select_from(Hints)) == 0
+        assert app.db.session.scalar(select(func.count()).select_from(Files)) == 0
+        assert app.db.session.scalar(select(func.count()).select_from(Tags)) == 0
+        assert app.db.session.scalar(select(func.count()).select_from(Teams)) == 10
+        assert app.db.session.scalar(select(func.count()).select_from(Users)) == 51
+        assert app.db.session.scalar(select(func.count()).select_from(Tracking)) == 11
 
         with client.session_transaction() as sess:
             data = {"nonce": sess.get("nonce"), "submissions": "on"}
             r = client.post("/admin/reset", data=data)
             assert r.location.endswith("/admin/statistics")
-        assert Submissions.query.count() == 0
-        assert Solves.query.count() == 0
-        assert Fails.query.count() == 0
-        assert Awards.query.count() == 0
-        assert Unlocks.query.count() == 0
-        assert Teams.query.count() == 10
-        assert Users.query.count() == 51
-        assert Challenges.query.count() == 0
-        assert Flags.query.count() == 0
-        assert Tracking.query.count() == 0
+        assert app.db.session.scalar(select(func.count()).select_from(Submissions)) == 0
+        assert app.db.session.scalar(select(func.count()).select_from(Solves)) == 0
+        assert app.db.session.scalar(select(func.count()).select_from(Fails)) == 0
+        assert app.db.session.scalar(select(func.count()).select_from(Awards)) == 0
+        assert app.db.session.scalar(select(func.count()).select_from(Unlocks)) == 0
+        assert app.db.session.scalar(select(func.count()).select_from(Teams)) == 10
+        assert app.db.session.scalar(select(func.count()).select_from(Users)) == 51
+        assert app.db.session.scalar(select(func.count()).select_from(Challenges)) == 0
+        assert app.db.session.scalar(select(func.count()).select_from(Flags)) == 0
+        assert app.db.session.scalar(select(func.count()).select_from(Tracking)) == 0
 
         with client.session_transaction() as sess:
             data = {"nonce": sess.get("nonce"), "accounts": "on"}
             r = client.post("/admin/reset", data=data)
             assert r.location.endswith("/setup")
-        assert Users.query.count() == 0
-        assert Teams.query.count() == 0
-        assert Solves.query.count() == 0
-        assert Fails.query.count() == 0
-        assert Tracking.query.count() == 0
+        assert app.db.session.scalar(select(func.count()).select_from(Users)) == 0
+        assert app.db.session.scalar(select(func.count()).select_from(Teams)) == 0
+        assert app.db.session.scalar(select(func.count()).select_from(Solves)) == 0
+        assert app.db.session.scalar(select(func.count()).select_from(Fails)) == 0
+        assert app.db.session.scalar(select(func.count()).select_from(Tracking)) == 0
     destroy_ctfd(app)

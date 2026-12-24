@@ -1,6 +1,7 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
+from sqlalchemy import func, select
 from werkzeug.exceptions import SecurityError
 
 from CTFd.config import TestingConfig
@@ -108,7 +109,9 @@ def test_preset_admin_config():
     app = create_ctfd(config=PresetAdminConfig)
     with app.app_context():
         # Verify no preset admin exists initially
-        preset_admin = Users.query.filter_by(name="preset_admin").first()
+        preset_admin = db.session.scalars(
+            select(Users).filter_by(name="preset_admin").limit(1)
+        ).first()
         assert preset_admin is None
 
         # Attempt login with incorrect preset admin credentials via name
@@ -121,7 +124,9 @@ def test_preset_admin_config():
         r = client.post("/login", data=login_data)
         assert r.status_code == 200
         assert "incorrect" in r.get_data(as_text=True)
-        preset_admin = Users.query.filter_by(name="preset_admin").first()
+        preset_admin = db.session.scalars(
+            select(Users).filter_by(name="preset_admin").limit(1)
+        ).first()
         assert preset_admin is None
 
         # Attempt login with preset admin credentials via name
@@ -138,7 +143,9 @@ def test_preset_admin_config():
         assert "/challenges" in r.location or r.location.endswith("/")
 
         # Verify admin user was created
-        preset_admin = Users.query.filter_by(name="preset_admin").first()
+        preset_admin = db.session.scalars(
+            select(Users).filter_by(name="preset_admin").limit(1)
+        ).first()
         assert preset_admin is not None
         assert preset_admin.email == "preset@example.com"
         assert preset_admin.type == "admin"
@@ -166,7 +173,12 @@ def test_preset_admin_config():
         assert r.status_code == 200
         assert b"incorrect" in r.data.lower() or b"invalid" in r.data.lower()
 
-        assert Users.query.filter_by(type="admin").count() == 2
+        assert (
+            db.session.scalar(
+                select(func.count()).select_from(Users).filter_by(type="admin")
+            )
+            == 2
+        )
 
     destroy_ctfd(app)
 
@@ -183,7 +195,9 @@ def test_preset_admin_token_config():
     app = create_ctfd(config=PresetAdminTokenConfig)
     with app.app_context():
         # Verify no preset admin exists initially
-        preset_admin = Users.query.filter_by(name="preset_token_admin").first()
+        preset_admin = db.session.scalars(
+            select(Users).filter_by(name="preset_token_admin").limit(1)
+        ).first()
         assert preset_admin is None
 
         # Test that wrong token fails
@@ -211,7 +225,9 @@ def test_preset_admin_token_config():
         assert r.status_code == 200
 
         # Verify admin user was created
-        preset_admin = Users.query.filter_by(name="preset_token_admin").first()
+        preset_admin = db.session.scalars(
+            select(Users).filter_by(name="preset_token_admin").limit(1)
+        ).first()
         assert preset_admin is not None
         assert preset_admin.email == "preset_token@example.com"
         assert preset_admin.type == "admin"
@@ -240,7 +256,12 @@ def test_preset_admin_token_config():
         r = client.get("/api/v1/users/me", headers=wrong_headers, json=True)
         assert r.status_code in [401, 403]  # Should be unauthorized
 
-        assert Users.query.filter_by(type="admin").count() == 2
+        assert (
+            db.session.scalar(
+                select(func.count()).select_from(Users).filter_by(type="admin")
+            )
+            == 2
+        )
 
     destroy_ctfd(app)
 
@@ -265,7 +286,9 @@ def test_preset_admin_no_promotion_existing_user():
         )
 
         # Verify user exists and is not admin
-        user = Users.query.filter_by(name="existing_user").first()
+        user = db.session.scalars(
+            select(Users).filter_by(name="existing_user").limit(1)
+        ).first()
         assert user is not None
         assert user.type == "user"
         assert user.email == "existing@example.com"
@@ -294,7 +317,9 @@ def test_preset_admin_no_promotion_existing_user():
         ]  # Should be unauthorized/forbidden for regular user
 
         # Verify user is still not admin (no promotion)
-        user = Users.query.filter_by(name="existing_user").first()
+        user = db.session.scalars(
+            select(Users).filter_by(name="existing_user").limit(1)
+        ).first()
         assert user is not None
         assert user.type == "user"  # Should still be regular user
         assert user.email == "existing@example.com"
@@ -321,11 +346,15 @@ def test_preset_admin_no_promotion_existing_user():
         ]  # Should be unauthorized/forbidden for regular user
 
         # User should still be regular user after email login
-        user = Users.query.filter_by(name="existing_user").first()
+        user = db.session.scalars(
+            select(Users).filter_by(name="existing_user").limit(1)
+        ).first()
         assert user.type == "user"
 
         # Verify only one admin exists (the default setup admin)
-        admin_count = Users.query.filter_by(type="admin").count()
+        admin_count = db.session.scalar(
+            select(func.count()).select_from(Users).filter_by(type="admin")
+        )
         assert admin_count == 1
 
     destroy_ctfd(app)
@@ -343,7 +372,9 @@ def test_preset_admin_empty_credentials():
     app = create_ctfd(config=PresetAdminEmptyPasswordConfig)
     with app.app_context():
         # Verify no preset admin exists initially
-        preset_admin = Users.query.filter_by(name="preset_admin_empty").first()
+        preset_admin = db.session.scalars(
+            select(Users).filter_by(name="preset_admin_empty").limit(1)
+        ).first()
         assert preset_admin is None
 
         # Attempt login with empty password (should fail)
@@ -359,7 +390,9 @@ def test_preset_admin_empty_credentials():
         assert "incorrect" in r.get_data(as_text=True).lower()
 
         # Verify no admin user was created
-        preset_admin = Users.query.filter_by(name="preset_admin_empty").first()
+        preset_admin = db.session.scalars(
+            select(Users).filter_by(name="preset_admin_empty").limit(1)
+        ).first()
         assert preset_admin is None
 
     destroy_ctfd(app)
@@ -374,7 +407,9 @@ def test_preset_admin_empty_credentials():
     app = create_ctfd(config=PresetAdminEmptyTokenConfig)
     with app.app_context():
         # Verify no preset admin exists initially
-        preset_admin = Users.query.filter_by(name="preset_admin_empty_token").first()
+        preset_admin = db.session.scalars(
+            select(Users).filter_by(name="preset_admin_empty_token").limit(1)
+        ).first()
         assert preset_admin is None
 
         # Test API access with empty token (should fail)
@@ -391,7 +426,9 @@ def test_preset_admin_empty_credentials():
         assert r.status_code in [401, 403]  # Should be unauthorized
 
         # Verify no admin user was created
-        preset_admin = Users.query.filter_by(name="preset_admin_empty_token").first()
+        preset_admin = db.session.scalars(
+            select(Users).filter_by(name="preset_admin_empty_token").limit(1)
+        ).first()
         assert preset_admin is None
 
     destroy_ctfd(app)

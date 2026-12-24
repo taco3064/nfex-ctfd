@@ -1,6 +1,8 @@
 import datetime
 import re
 
+from sqlalchemy import func, select
+
 from CTFd.models import Challenges
 from CTFd.utils import set_config
 from tests.helpers import (
@@ -57,7 +59,7 @@ def test_hidden_challenge_is_reachable():
         gen_flag(app.db, challenge_id=chal.id, content="flag")
         chal_id = chal.id
 
-        assert Challenges.query.count() == 1
+        assert app.db.session.scalar(select(func.count()).select_from(Challenges)) == 1
 
         r = client.get("/api/v1/challenges", json="")
         data = r.get_json().get("data")

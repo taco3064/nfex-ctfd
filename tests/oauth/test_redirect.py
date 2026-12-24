@@ -1,6 +1,8 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
+from sqlalchemy import func, select
+
 from CTFd.models import Teams, Users
 from CTFd.utils import set_config
 from tests.helpers import (
@@ -39,12 +41,12 @@ def test_oauth_configured_flow():
     )
     with app.app_context():
         set_config("registration_visibility", "private")
-        assert Users.query.count() == 1
-        assert Teams.query.count() == 0
+        assert app.db.session.scalar(select(func.count()).select_from(Users)) == 1
+        assert app.db.session.scalar(select(func.count()).select_from(Teams)) == 0
 
         client = login_with_mlc(app, raise_for_error=False)
 
-        assert Users.query.count() == 1
+        assert app.db.session.scalar(select(func.count()).select_from(Users)) == 1
 
         # Users shouldn't be able to register because registration is disabled
         resp = client.get("http://localhost/login").get_data(as_text=True)
@@ -54,14 +56,16 @@ def test_oauth_configured_flow():
         client = login_with_mlc(app)
 
         # Users should be able to register now
-        assert Users.query.count() == 2
-        user = Users.query.filter_by(email="user@examplectf.com").first()
+        assert app.db.session.scalar(select(func.count()).select_from(Users)) == 2
+        user = app.db.session.scalars(
+            select(Users).filter_by(email="user@examplectf.com").limit(1)
+        ).first()
         assert user.oauth_id == 1337
         assert user.team_id == 1
 
         # Teams should be created
-        assert Teams.query.count() == 1
-        team = Teams.query.filter_by(id=1).first()
+        assert app.db.session.scalar(select(func.count()).select_from(Teams)) == 1
+        team = app.db.session.scalars(select(Teams).filter_by(id=1).limit(1)).first()
         assert team.oauth_id == 1234
 
         client.get("/logout")
@@ -90,23 +94,23 @@ def test_oauth_login_upgrade():
     )
     with app.app_context():
         register_user(app)
-        assert Users.query.count() == 2
+        assert app.db.session.scalar(select(func.count()).select_from(Users)) == 2
         set_config("registration_visibility", "private")
 
         # Users should still be able to login
         client = login_as_user(app)
         client.get("/logout")
 
-        user = Users.query.filter_by(id=2).first()
+        user = app.db.session.scalars(select(Users).filter_by(id=2).limit(1)).first()
         assert user.oauth_id is None
         assert user.team_id is None
 
         login_with_mlc(app)
 
-        assert Users.query.count() == 2
+        assert app.db.session.scalar(select(func.count()).select_from(Users)) == 2
 
         # Logging in with MLC should insert an OAuth ID and team ID
-        user = Users.query.filter_by(id=2).first()
+        user = app.db.session.scalars(select(Users).filter_by(id=2).limit(1)).first()
         assert user.oauth_id
         assert user.verified
         assert user.team_id

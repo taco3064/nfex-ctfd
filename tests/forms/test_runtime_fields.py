@@ -3,6 +3,8 @@ Fields that are attached to a form when it is built: custom user and team
 fields, brackets, the registration code and the choice of a team captain.
 """
 
+from sqlalchemy import select
+
 from CTFd.models import (
     Brackets,
     TeamFieldEntries,
@@ -101,8 +103,12 @@ def test_custom_fields_on_user_and_team_forms():
         app.db.session.commit()
 
         with form_context(app, user_id=user_id) as Forms:
-            user = Users.query.filter_by(id=user_id).first()
-            team = Teams.query.filter_by(id=team_id).first()
+            user = app.db.session.scalars(
+                select(Users).filter_by(id=user_id).limit(1)
+            ).first()
+            team = app.db.session.scalars(
+                select(Teams).filter_by(id=team_id).limit(1)
+            ).first()
 
             for form in (
                 Forms.auth.RegistrationForm(),
@@ -142,7 +148,9 @@ def test_settings_show_non_editable_fields_until_required_fields_are_filled():
 
         def settings_fields():
             with form_context(app, user_id=user_id) as Forms:
-                team = Teams.query.filter_by(id=team_id).first()
+                team = app.db.session.scalars(
+                    select(Teams).filter_by(id=team_id).limit(1)
+                ).first()
                 user_form = Forms.self.SettingsForm()
                 team_form = Forms.teams.TeamSettingsForm(obj=team)
                 return (
@@ -171,8 +179,12 @@ def test_bracket_and_registration_code_fields():
         user_id, team_id = team.captain_id, team.id
 
         def build(Forms):
-            user = Users.query.filter_by(id=user_id).first()
-            team = Teams.query.filter_by(id=team_id).first()
+            user = app.db.session.scalars(
+                select(Users).filter_by(id=user_id).limit(1)
+            ).first()
+            team = app.db.session.scalars(
+                select(Teams).filter_by(id=team_id).limit(1)
+            ).first()
             return {
                 "users": [
                     Forms.auth.RegistrationForm(),
@@ -199,8 +211,12 @@ def test_bracket_and_registration_code_fields():
             ("teams", Teams, team_id),
         ):
             gen_bracket(app.db, name=f"{type} bracket", type=type)
-            bracket_id = Brackets.query.filter_by(type=type).one().id
-            model.query.filter_by(id=owner_id).first().bracket_id = bracket_id
+            bracket_id = (
+                app.db.session.scalars(select(Brackets).filter_by(type=type)).one().id
+            )
+            app.db.session.scalars(
+                select(model).filter_by(id=owner_id).limit(1)
+            ).first().bracket_id = bracket_id
             brackets[type] = bracket_id
         set_config("registration_code", "secret")
         app.db.session.commit()
@@ -255,7 +271,9 @@ def test_pages_mark_only_optional_fields_as_optional():
         user_ids = gen_fields(app.db, "user")
         team_ids = gen_fields(app.db, "team")
         team = gen_team(app.db)
-        member = Users.query.filter_by(id=team.captain_id).first()
+        member = app.db.session.scalars(
+            select(Users).filter_by(id=team.captain_id).limit(1)
+        ).first()
         lone = Users(name="lone", email="lone@examplectf.com", password="password")
         app.db.session.add(lone)
         app.db.session.commit()
@@ -283,7 +301,9 @@ def test_captain_form_lists_the_team_members():
         team = gen_team(app.db, member_count=3)
         members = {(str(member.id), member.name) for member in team.members}
         captain_id = str(team.captain_id)
-        captain = Users.query.filter_by(id=team.captain_id).first()
+        captain = app.db.session.scalars(
+            select(Users).filter_by(id=team.captain_id).limit(1)
+        ).first()
 
         with login_as_user(app, name=captain.name) as client:
             for _ in range(2):

@@ -1,6 +1,8 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
+from sqlalchemy import func, select
+
 from CTFd.models import Teams, Users
 from CTFd.utils import set_config
 from tests.helpers import (
@@ -38,7 +40,9 @@ def test_accessing_hidden_teams():
         register_user(app)
         register_user(app, name="visible_user", email="visible_user@examplectf.com")
         with login_as_user(app, name="visible_user") as client:
-            user = Users.query.filter_by(id=2).first()
+            user = app.db.session.scalars(
+                select(Users).filter_by(id=2).limit(1)
+            ).first()
             team = gen_team(app.db, name="visible_team", hidden=True)
             team.members.append(user)
             user.team_id = team.id
@@ -58,7 +62,9 @@ def test_hidden_teams_visibility():
     with app.app_context():
         register_user(app)
         with login_as_user(app) as client:
-            user = Users.query.filter_by(id=2).first()
+            user = app.db.session.scalars(
+                select(Users).filter_by(id=2).limit(1)
+            ).first()
             user_id = user.id
             team = gen_team(app.db, name="visible_team", hidden=True)
             team_id = team.id
@@ -178,14 +184,28 @@ def test_team_size_limit():
                 }
             r = client.post("/teams/join", data=data)
             resp = r.get_data(as_text=True)
-            assert len(Teams.query.filter_by(id=team_id).first().members) == 1
+            assert (
+                len(
+                    app.db.session.scalars(select(Teams).filter_by(id=team_id).limit(1))
+                    .first()
+                    .members
+                )
+                == 1
+            )
             assert "already reached the team size limit of 1" in resp
 
             # Can the user join after the size has been bumped
             set_config("team_size", 2)
             r = client.post("/teams/join", data=data)
             resp = r.get_data(as_text=True)
-            assert len(Teams.query.filter_by(id=team_id).first().members) == 2
+            assert (
+                len(
+                    app.db.session.scalars(select(Teams).filter_by(id=team_id).limit(1))
+                    .first()
+                    .members
+                )
+                == 2
+            )
     destroy_ctfd(app)
 
 
@@ -212,14 +232,14 @@ def test_num_teams_limit():
                 }
             r = client.post("/teams/new", data=data)
             resp = r.get_data(as_text=True)
-            assert Teams.query.count() == 1
+            assert app.db.session.scalar(select(func.count()).select_from(Teams)) == 1
             assert "Reached the maximum number of teams" in resp
 
             # Can the team be created after the num has been bumped
             set_config("num_teams", 2)
             r = client.post("/teams/new", data=data)
             resp = r.get_data(as_text=True)
-            assert Teams.query.count() == 2
+            assert app.db.session.scalar(select(func.count()).select_from(Teams)) == 2
     destroy_ctfd(app)
 
 

@@ -1,6 +1,8 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
+from sqlalchemy import select
+
 from CTFd.cache import clear_ratings
 from CTFd.models import Ratings
 from CTFd.utils import set_config
@@ -94,7 +96,7 @@ def test_ratings_public_config():
             data["data"]["rating"]["review"]
             == "Great challenge! Really enjoyed solving it."
         )
-        assert len(Ratings.query.all()) == 3
+        assert len(app.db.session.scalars(select(Ratings)).all()) == 3
 
     destroy_ctfd(app)
 
@@ -167,7 +169,7 @@ def test_ratings_private_config():
         assert data["meta"]["summary"]["down"] == 0
         assert data["meta"]["summary"]["count"] == 2
 
-        assert len(Ratings.query.all()) == 2
+        assert len(app.db.session.scalars(select(Ratings)).all()) == 2
 
     destroy_ctfd(app)
 
@@ -201,7 +203,7 @@ def test_ratings_disabled_config():
         rating_data = {"value": 2, "review": "Trying to rate when disabled"}
         r = client1.put(f"/api/v1/challenges/{challenge_id}/ratings", json=rating_data)
         assert r.status_code == 403  # Forbidden
-        assert len(Ratings.query.all()) == 0
+        assert len(app.db.session.scalars(select(Ratings)).all()) == 0
 
         # Test that challenge detail doesn't include any rating info
         r = client1.get(f"/api/v1/challenges/{challenge_id}")
@@ -222,7 +224,7 @@ def test_ratings_disabled_config():
         data = r.get_json()
         assert len(data["data"]) == 0
 
-        assert len(Ratings.query.all()) == 0
+        assert len(app.db.session.scalars(select(Ratings)).all()) == 0
 
     destroy_ctfd(app)
 
@@ -249,7 +251,7 @@ def test_rating_requires_solve():
         data = r.get_json()
         assert data["success"] is False
         assert "You must solve this challenge before rating it" in data["errors"][""][0]
-        assert len(Ratings.query.all()) == 0
+        assert len(app.db.session.scalars(select(Ratings)).all()) == 0
 
         # Now solve the challenge
         gen_solve(app.db, user_id=user_id, challenge_id=chal_id, provided="flag{test}")
@@ -261,7 +263,7 @@ def test_rating_requires_solve():
         assert data["success"] is True
         assert data["data"]["value"] == 1
         assert data["data"]["review"] == "Great challenge!"
-        assert len(Ratings.query.all()) == 1
+        assert len(app.db.session.scalars(select(Ratings)).all()) == 1
 
     destroy_ctfd(app)
 
@@ -325,7 +327,7 @@ def test_rating_validation():
         assert (
             "Review text cannot exceed 2000 characters" in data["errors"]["review"][0]
         )
-        assert len(Ratings.query.all()) == 0
+        assert len(app.db.session.scalars(select(Ratings)).all()) == 0
 
         # Test valid rating with review
         rating_data = {
@@ -341,7 +343,7 @@ def test_rating_validation():
             data["data"]["review"]
             == "This is a valid review within the character limit."
         )
-        assert len(Ratings.query.all()) == 1
+        assert len(app.db.session.scalars(select(Ratings)).all()) == 1
 
     destroy_ctfd(app)
 
@@ -373,8 +375,8 @@ def test_rating_update():
         assert data["data"]["value"] == 1
         assert data["data"]["review"] == "Initial review"
         initial_id = data["data"]["id"]
-        assert len(Ratings.query.all()) == 1
-        r = Ratings.query.get(1)
+        assert len(app.db.session.scalars(select(Ratings)).all()) == 1
+        r = app.db.session.get(Ratings, 1)
         assert r.value == 1
         assert r.review == "Initial review"
 
@@ -390,14 +392,16 @@ def test_rating_update():
         assert data["data"]["value"] == -1
         assert data["data"]["review"] == "Updated review after thinking more about it"
         assert data["data"]["id"] == initial_id  # Same rating record, just updated
-        assert len(Ratings.query.all()) == 1
+        assert len(app.db.session.scalars(select(Ratings)).all()) == 1
 
-        r = Ratings.query.get(1)
+        r = app.db.session.get(Ratings, 1)
         assert r.value == -1
         assert r.review == "Updated review after thinking more about it"
 
         # Verify only one rating exists in database
-        ratings = Ratings.query.filter_by(user_id=user_id, challenge_id=chal_id).all()
+        ratings = app.db.session.scalars(
+            select(Ratings).filter_by(user_id=user_id, challenge_id=chal_id)
+        ).all()
         assert len(ratings) == 1
         assert ratings[0].value == -1
         assert ratings[0].review == "Updated review after thinking more about it"
@@ -421,7 +425,7 @@ def test_rating_without_authentication():
                 f"/api/v1/challenges/{challenge.id}/ratings", json=rating_data
             )
             assert r.status_code == 403
-            assert len(Ratings.query.all()) == 0
+            assert len(app.db.session.scalars(select(Ratings)).all()) == 0
 
     destroy_ctfd(app)
 
@@ -509,7 +513,7 @@ def test_ratings_upvote_downvote_count():
                 review=rating_data["review"],
             )
 
-            assert len(Ratings.query.all()) == i + 1
+            assert len(app.db.session.scalars(select(Ratings)).all()) == i + 1
 
             # Check admin ratings endpoint has correct upvote/downvote counts
             r = admin_client.get(f"/api/v1/challenges/{challenge_id}/ratings")
@@ -532,15 +536,17 @@ def test_ratings_upvote_downvote_count():
 
         # Test rating update - user 1 changes their rating from upvote (1) to downvote (-1)
         # Update rating directly in database
-        first_rating = Ratings.query.filter_by(
-            user_id=user_ids[0], challenge_id=challenge_id
+        first_rating = app.db.session.scalars(
+            select(Ratings)
+            .filter_by(user_id=user_ids[0], challenge_id=challenge_id)
+            .limit(1)
         ).first()
         first_rating.value = -1  # Change from upvote to downvote
         first_rating.review = "Actually, not so great after reconsidering"
         app.db.session.commit()
         clear_ratings()
 
-        assert len(Ratings.query.all()) == len(
+        assert len(app.db.session.scalars(select(Ratings)).all()) == len(
             user_ratings
         )  # Still same number of ratings
 
@@ -583,7 +589,9 @@ def test_ratings_upvote_downvote_count():
             assert data["data"]["rating"]["review"] == user["review"]
 
         # Verify database consistency
-        all_ratings = Ratings.query.filter_by(challenge_id=challenge_id).all()
+        all_ratings = app.db.session.scalars(
+            select(Ratings).filter_by(challenge_id=challenge_id)
+        ).all()
         assert len(all_ratings) == len(user_ratings)
         rating_values = [r.value for r in all_ratings]
         expected_values = sorted([rating["value"] for rating in user_ratings])

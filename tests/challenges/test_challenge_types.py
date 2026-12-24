@@ -1,6 +1,8 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
+from sqlalchemy import func, select
+
 from CTFd.models import Challenges
 from tests.helpers import create_ctfd, destroy_ctfd, login_as_user, register_user
 
@@ -27,7 +29,7 @@ def test_missing_challenge_type():
         assert r.get_json().get("data")["id"] == 1
         assert r.get_json().get("data")["type"] == "dynamic"
 
-        chal_count = Challenges.query.count()
+        chal_count = app.db.session.scalar(select(func.count()).select_from(Challenges))
         assert chal_count == 1
 
         # Delete the dynamic challenge type

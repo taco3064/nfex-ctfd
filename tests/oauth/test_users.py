@@ -1,5 +1,7 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
+from sqlalchemy import func, select
+
 from CTFd.models import Users
 from CTFd.utils import set_config
 from tests.helpers import create_ctfd, destroy_ctfd, login_with_mlc, register_user
@@ -20,7 +22,7 @@ def test_num_users_oauth_limit():
     with app.app_context():
         register_user(app)
         # There should be the admin and our registered user
-        assert Users.query.count() == 2
+        assert app.db.session.scalar(select(func.count()).select_from(Users)) == 2
         set_config("num_users", 1)
 
         # This registration should fail and we should still have 2 users
@@ -32,7 +34,7 @@ def test_num_users_oauth_limit():
             scope="profile",
             raise_for_error=False,
         )
-        assert Users.query.count() == 2
+        assert app.db.session.scalar(select(func.count()).select_from(Users)) == 2
 
         # We increment num_users to 2 and then login again
         set_config("num_users", 2)
@@ -44,5 +46,5 @@ def test_num_users_oauth_limit():
             scope="profile",
         )
         # The above login should have succeeded
-        assert Users.query.count() == 3
+        assert app.db.session.scalar(select(func.count()).select_from(Users)) == 3
     destroy_ctfd(app)

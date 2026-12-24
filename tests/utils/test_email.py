@@ -2,6 +2,7 @@ from email.message import EmailMessage
 from unittest.mock import Mock, patch
 
 import requests
+from sqlalchemy import select
 
 from CTFd.models import Users
 from CTFd.utils import get_config, set_config
@@ -524,7 +525,9 @@ def test_confirm_links_single_use():
         r = client.get(
             "http://localhost/confirm/ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
         )
-        user = Users.query.filter_by(email=to_addr).first()
+        user = app.db.session.scalars(
+            select(Users).filter_by(email=to_addr).limit(1)
+        ).first()
         assert user.verified is True
 
         r = client.get(
@@ -589,7 +592,9 @@ def test_reset_password_links_single_use():
                 client.post("/reset_password", data=data)
 
             # Get user's original password
-            user = Users.query.filter_by(email="user@examplectf.com").first()
+            user = app.db.session.scalars(
+                select(Users).filter_by(email="user@examplectf.com").limit(1)
+            ).first()
 
             # Build the POST data
             with client.session_transaction() as sess:
@@ -607,7 +612,9 @@ def test_reset_password_links_single_use():
             assert r.status_code == 302
 
             # Make sure that the user's password changed
-            user = Users.query.filter_by(email="user@examplectf.com").first()
+            user = app.db.session.scalars(
+                select(Users).filter_by(email="user@examplectf.com").limit(1)
+            ).first()
             assert verify_password("passwordtwo", user.password)
 
             # Attempt to re-use the password reset link
@@ -627,7 +634,9 @@ def test_reset_password_links_single_use():
             )
             assert r.status_code == 200
             # Password should not have been changed
-            user = Users.query.filter_by(email="user@examplectf.com").first()
+            user = app.db.session.scalars(
+                select(Users).filter_by(email="user@examplectf.com").limit(1)
+            ).first()
             assert verify_password("passwordthree", user.password) is False
     destroy_ctfd(app)
 

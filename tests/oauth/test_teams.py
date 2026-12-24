@@ -1,5 +1,7 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
+from sqlalchemy import func, select
+
 from CTFd.models import Teams
 from CTFd.utils import set_config
 from tests.helpers import create_ctfd, destroy_ctfd, gen_team, login_with_mlc
@@ -24,11 +26,25 @@ def test_team_size_limit():
         login_with_mlc(
             app, team_name="team_name", team_oauth_id=1234, raise_for_error=False
         )
-        assert len(Teams.query.filter_by(id=team_id).first().members) == 1
+        assert (
+            len(
+                app.db.session.scalars(select(Teams).filter_by(id=team_id).limit(1))
+                .first()
+                .members
+            )
+            == 1
+        )
 
         set_config("team_size", 2)
         login_with_mlc(app, team_name="team_name", team_oauth_id=1234)
-        assert len(Teams.query.filter_by(id=team_id).first().members) == 2
+        assert (
+            len(
+                app.db.session.scalars(select(Teams).filter_by(id=team_id).limit(1))
+                .first()
+                .members
+            )
+            == 2
+        )
     destroy_ctfd(app)
 
 
@@ -56,7 +72,7 @@ def test_num_teams_limit():
             team_oauth_id=1111,
             raise_for_error=False,
         )
-        assert Teams.query.count() == 1
+        assert app.db.session.scalar(select(func.count()).select_from(Teams)) == 1
 
         set_config("num_teams", 2)
         login_with_mlc(
@@ -67,5 +83,5 @@ def test_num_teams_limit():
             team_name="foobarbaz",
             team_oauth_id=2222,
         )
-        assert Teams.query.count() == 2
+        assert app.db.session.scalar(select(func.count()).select_from(Teams)) == 2
     destroy_ctfd(app)

@@ -13,6 +13,7 @@ from unittest.mock import patch
 from urllib.parse import parse_qs, parse_qsl, urlsplit
 
 import pytest
+from sqlalchemy import func, select
 from werkzeug.exceptions import SecurityError
 from werkzeug.test import Client
 
@@ -129,7 +130,9 @@ def test_csrf_nonce_and_api_token():
             assert change(url, {"CSRF-Token": "wrong"}).status_code == 403
             assert change(url, {"CSRF-Token": nonce_of(client)}).status_code == 200
 
-        token = generate_user_token(Users.query.filter_by(id=2).first()).value
+        token = generate_user_token(
+            app.db.session.scalars(select(Users).filter_by(id=2).limit(1)).first()
+        ).value
         headers = {"Authorization": f"Token {token}"}
         client = app.test_client(use_cookies=False)
 
@@ -143,7 +146,7 @@ def test_csrf_nonce_and_api_token():
             content_type=JSON,
         )
         assert r.status_code == 200
-        user = Users.query.filter_by(id=2).first()
+        user = app.db.session.scalars(select(Users).filter_by(id=2).limit(1)).first()
         assert user.website == "https://token.example.com"
 
         r = client.get(
@@ -194,7 +197,9 @@ def test_access_of_anonymous_player_admin_and_banned_accounts():
             with clients["player"][0].get(download) as r:
                 assert r.status_code == 200
 
-            outlaw = Users.query.filter_by(name="outlaw").first()
+            outlaw = app.db.session.scalars(
+                select(Users).filter_by(name="outlaw").limit(1)
+            ).first()
             outlaw_id = outlaw.id
             outlaw.banned = True
             app.db.session.commit()
@@ -270,7 +275,14 @@ def test_forwarded_headers(mock_smtp, reverse_proxy):
         if reverse_proxy:
             client = login_as_user(app)
             assert client.get("/challenges", headers=forwarded).status_code == 200
-            assert Tracking.query.filter_by(user_id=2, ip="203.0.113.7").count() == 1
+            assert (
+                app.db.session.scalar(
+                    select(func.count())
+                    .select_from(Tracking)
+                    .filter_by(user_id=2, ip="203.0.113.7")
+                )
+                == 1
+            )
 
 
 def test_trusted_hosts():
