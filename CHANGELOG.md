@@ -15,6 +15,15 @@
 - A subclass of the API response classes that reads `definitions` from the schema must read `$defs`
 - Plugins that use the Redis client directly (`cache.cache._write_client`, or their own `redis.Redis`) must check how they read the answers of commands whose [response format changed](https://redis.readthedocs.io/en/stable/unified_responses.html). The shared client now uses the new formats
 - A plugin's own `redis.Redis` client also gets the new defaults for connection limits, timeouts and retries
+- Flask is now 3.1 and Werkzeug 3.1. See the [Flask changes](https://flask.palletsprojects.com/en/stable/changes/) and the [Werkzeug changes](https://werkzeug.palletsprojects.com/en/stable/changes/). The most common removals:
+  - `before_first_request`, `app.env`, `flask.json.JSONEncoder` and `app.json_encoder` are gone
+  - Import `escape` and `Markup` from `markupsafe`
+  - Of the helpers in `werkzeug.urls`, only `iri_to_uri` and `uri_to_iri` remain; `url_encode`, `url_parse`, `url_quote` and the others are gone, so use `urllib.parse`
+  - Cookie values must be text, not bytes
+  - In tests, `client.set_cookie(name, value)` takes no server name first, and `client.get_cookie(name)` replaces `client.cookie_jar`
+- Flask-Caching is now 2.5. `CACHE_TYPE` is `RedisCache`, `FileSystemCache` or `SimpleCache` instead of `redis`, `filesystem` or `simple`. A plugin that compares the old names silently takes the wrong branch
+- `@cache.cached` now also caches errors raised with `abort()`; use `response_filter` to prevent that
+- Cache timeouts should be whole numbers or a `timedelta`; fractions are deprecated
 
 **Plugins that use SQLAlchemy-Utils directly**
 
@@ -56,6 +65,10 @@ These names are gone, most of them ones that passlib had marked as deprecated, m
 
 **Deployment**
 
+- `SERVER_NAME` no longer refuses requests for other hosts. Set `TRUSTED_HOSTS` for that
+- A text field in a multipart form may be at most 500,000 bytes; larger ones answer 413. Uploaded files are not affected
+- An API request with a body that is not marked as JSON answers 415 instead of 400
+- `FLASK_ENV` has no effect any more; use `FLASK_DEBUG=1` for development
 - Update gunicorn to version 27.0.1
 - Malformed requests are now refused more strictly. Raw non-ASCII characters in a URL must be percent-encoded, a request with a repeated `Host` or `Content-Type` header is refused, and so is a `Transfer-Encoding` that does not end in `chunked`. A request line that is too long now answers 414 instead of 400
 - The `eventlet` worker no longer exists, so `WORKER_CLASS=eventlet` stops working. Use `gevent`, which is the default
