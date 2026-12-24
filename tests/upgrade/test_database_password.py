@@ -85,15 +85,7 @@ FORMS = ["DATABASE_URL", "separate settings"]
         ("DATABASE_URL", SPECIAL),
         ("separate settings", SPECIAL),
         ("DATABASE_URL", LOOKS_ENCODED),
-        pytest.param(
-            "separate settings",
-            LOOKS_ENCODED,
-            marks=pytest.mark.xfail(
-                reason="A password containing % and two hex digits is decoded",
-                raises=AssertionError,
-                strict=True,
-            ),
-        ),
+        ("separate settings", LOOKS_ENCODED),
     ],
 )
 def test_configuration_keeps_the_password(form, password):
@@ -103,22 +95,7 @@ def test_configuration_keeps_the_password(form, password):
 
 @pytest.mark.skipif(IS_SQLITE, reason="SQLite has no password")
 @pytest.mark.parametrize("form", FORMS)
-@pytest.mark.parametrize(
-    "password",
-    [
-        SPECIAL,
-        pytest.param(
-            LOOKS_ENCODED,
-            marks=pytest.mark.xfail(
-                not IS_SQLITE,
-                reason="A password containing % and two hex digits is decoded "
-                "before it reaches the database",
-                raises=AssertionError,
-                strict=True,
-            ),
-        ),
-    ],
-)
+@pytest.mark.parametrize("password", [SPECIAL, LOOKS_ENCODED])
 def test_connections_receive_the_password(form, password):
     database = str(uuid.uuid4())
     url = server_url(database)

@@ -151,7 +151,7 @@ def create_ctfd(
     url = make_url(config.SQLALCHEMY_DATABASE_URI)
     if url.database:
         url = url.set(database=str(uuid.uuid4()))
-    config.SQLALCHEMY_DATABASE_URI = str(url)
+    config.SQLALCHEMY_DATABASE_URI = url.render_as_string(hide_password=False)
 
     app = create_app(config)
     app.test_client_class = CTFdTestClient

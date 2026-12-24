@@ -111,17 +111,21 @@ class ServerConfig(object):
     if not DATABASE_URL:
         if empty_str_cast(config_ini["server"]["DATABASE_HOST"]) is not None:
             # construct URL from individual variables
-            DATABASE_URL = str(URL(
+            DATABASE_URL = URL.create(
                 drivername=empty_str_cast(config_ini["server"]["DATABASE_PROTOCOL"]) or "mysql+pymysql",
                 username=empty_str_cast(config_ini["server"]["DATABASE_USER"]) or "ctfd",
                 password=empty_str_cast(config_ini["server"]["DATABASE_PASSWORD"]),
                 host=empty_str_cast(config_ini["server"]["DATABASE_HOST"]),
                 port=empty_str_cast(config_ini["server"]["DATABASE_PORT"]),
                 database=empty_str_cast(config_ini["server"]["DATABASE_NAME"]) or "ctfd",
-            ))
+            ).render_as_string(hide_password=False)
         else:
             # default to local SQLite DB
-            DATABASE_URL = f"sqlite:///{os.path.dirname(os.path.abspath(__file__))}/ctfd.db"
+            # The path is encoded, so that a directory name such as "a%20b" is kept
+            DATABASE_URL = URL.create(
+                "sqlite",
+                database=f"{os.path.dirname(os.path.abspath(__file__))}/ctfd.db",
+            ).render_as_string(hide_password=False)
 
     REDIS_URL: str = empty_str_cast(config_ini["server"]["REDIS_URL"])
 

@@ -12,6 +12,7 @@ from pathlib import Path
 import dataset
 from flask import current_app as app
 from flask_migrate import upgrade as migration_upgrade
+from sqlalchemy import text
 from sqlalchemy.engine.url import make_url
 from sqlalchemy.exc import IntegrityError, ProgrammingError
 from sqlalchemy.sql import sqltypes
@@ -235,7 +236,7 @@ def import_ctf(backup, erase=True, ignore_overrides=False):
         # This is a very dirty hack. Don't try this at home kids.
         if mysql and get_app_config("TESTING", default=False) is False:
             url = make_url(get_app_config("SQLALCHEMY_DATABASE_URI"))
-            r = db.session.execute("SHOW PROCESSLIST")
+            r = db.session.execute(text("SHOW PROCESSLIST"))
             processes = r.fetchall()
             for proc in processes:
                 if (
@@ -244,7 +245,7 @@ def import_ctf(backup, erase=True, ignore_overrides=False):
                     and proc.db == url.database
                 ):
                     proc_id = proc.Id
-                    db.session.execute(f"KILL {proc_id}")
+                    db.session.execute(text(f"KILL {proc_id}"))
 
         # Drop database and recreate it to get to a clean state
         drop_database()
@@ -261,7 +262,11 @@ def import_ctf(backup, erase=True, ignore_overrides=False):
             side_db.query("SET session_replication_role=replica;")
         else:
             side_db.query("SET FOREIGN_KEY_CHECKS=0;")
+        side_db.executable.commit()
     except Exception:
+        # PostgreSQL refuses every later statement until the failed one is
+        # rolled back
+        side_db.executable.rollback()
         print("Failed to disable foreign key checks. Continuing.")
 
     first = [
@@ -383,6 +388,9 @@ def import_ctf(backup, erase=True, ignore_overrides=False):
                         try:
                             table.insert(entry)
                         except (ProgrammingError, TypeError):
+                            # PostgreSQL refuses every later statement until the
+                            # failed one is rolled back
+                            side_db.executable.rollback()
                             # MariaDB does not like JSON objects and prefers strings because it internally
                             # represents JSON with LONGTEXT.
                             # See Issue #973
@@ -393,6 +401,7 @@ def import_ctf(backup, erase=True, ignore_overrides=False):
                                 entry["requirements"] = json.dumps(requirements)
                             table.insert(entry)
                         except IntegrityError:
+                            side_db.executable.rollback()
                             # Catch odd situation where for some reason config keys are reinserted before import completes
                             if member == "db/config.json":
                                 config_id = int(entry["id"])
@@ -413,7 +422,8 @@ def import_ctf(backup, erase=True, ignore_overrides=False):
                             query = "SELECT setval(pg_get_serial_sequence('{table_name}', 'id'), coalesce(max(id)+1,1), false) FROM \"{table_name}\"".format(  # noqa: S608
                                 table_name=table_name
                             )
-                            side_db.engine.execute(query)
+                            with side_db.engine.begin() as conn:
+                                conn.execute(text(query))
                         else:
                             set_import_error(
                                 f"Exception: Table name {table_name} contains quotes"
@@ -484,7 +494,11 @@ def import_ctf(backup, erase=True, ignore_overrides=False):
             side_db.query("SET session_replication_role=DEFAULT;")
         else:
             side_db.query("SET FOREIGN_KEY_CHECKS=1;")
+        side_db.executable.commit()
     except Exception:
+        # PostgreSQL refuses every later statement until the failed one is
+        # rolled back
+        side_db.executable.rollback()
         print("Failed to enable foreign key checks. Continuing.")
 
     # Invalidate all cached data

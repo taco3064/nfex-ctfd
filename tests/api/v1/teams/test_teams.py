@@ -1,6 +1,8 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
+from sqlalchemy import text
+
 from CTFd.models import Teams, Users, db
 from CTFd.utils.crypto import verify_password
 from tests.helpers import (
@@ -35,7 +37,7 @@ def test_api_team_can_update_password_if_none_not_if_set():
     with app.app_context():
         # Create a user with a null password. Use raw SQL to bypass SQLAlchemy validates
         gen_team(app.db, name="testteam", email="team@examplectf.com")
-        db.session.execute("UPDATE teams SET password=NULL WHERE name='testteam'")
+        db.session.execute(text("UPDATE teams SET password=NULL WHERE name='testteam'"))
         team = Teams.query.filter_by(id=1).first()
         db.session.commit()
         assert team.password is None

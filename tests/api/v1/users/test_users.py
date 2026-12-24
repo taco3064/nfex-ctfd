@@ -1,6 +1,8 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
+from sqlalchemy import text
+
 from CTFd.models import Users, db
 from CTFd.utils.crypto import verify_password
 from tests.helpers import create_ctfd, destroy_ctfd, login_as_user, register_user
@@ -61,7 +63,7 @@ def test_api_user_can_update_password_if_none_not_if_set():
     with app.app_context():
         # Create a user with a null password. Use raw SQL to bypass SQLAlchemy validates
         register_user(app, name="testuser", email="user@examplectf.com")
-        db.session.execute("UPDATE users SET password=NULL WHERE name='testuser'")
+        db.session.execute(text("UPDATE users SET password=NULL WHERE name='testuser'"))
         user = Users.query.filter_by(name="testuser").first()
         db.session.commit()
         assert user.password is None

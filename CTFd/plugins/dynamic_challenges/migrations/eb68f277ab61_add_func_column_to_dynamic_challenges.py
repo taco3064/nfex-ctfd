@@ -29,11 +29,15 @@ def upgrade(op=None):
         url = str(conn.engine.url)
         if url.startswith("postgres"):
             conn.execute(
-                "UPDATE dynamic_challenge SET function = 'logarithmic' WHERE function IS NULL"
+                sa.text(
+                    "UPDATE dynamic_challenge SET function = 'logarithmic' WHERE function IS NULL"
+                )
             )
         else:
             conn.execute(
-                "UPDATE dynamic_challenge SET `function` = 'logarithmic' WHERE `function` IS NULL"
+                sa.text(
+                    "UPDATE dynamic_challenge SET `function` = 'logarithmic' WHERE `function` IS NULL"
+                )
             )
 
 

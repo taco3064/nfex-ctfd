@@ -7,7 +7,7 @@ import dataset
 
 from CTFd import config, create_app
 from CTFd.utils import string_types
-from CTFd.utils.migrations import drop_database
+from CTFd.utils.migrations import drop_database, get_database_url
 
 # This is important to allow access to the CTFd application factory
 sys.path.append(os.getcwd())
@@ -41,10 +41,12 @@ if __name__ == "__main__":
         print("/*\\ Exiting... /*\\")
         exit(1)
 
-    db_url = config.Config.SQLALCHEMY_DATABASE_URI
+    db_url = get_database_url(config.Config.SQLALCHEMY_DATABASE_URI).render_as_string(
+        hide_password=False
+    )
     old_data = {}
 
-    old_conn = dataset.connect(config.Config.SQLALCHEMY_DATABASE_URI)
+    old_conn = dataset.connect(db_url)
     tables = old_conn.tables
     for table in tables:
         old_data[table] = old_conn[table].all()
@@ -63,7 +65,7 @@ if __name__ == "__main__":
 
     app = create_app()
 
-    new_conn = dataset.connect(config.Config.SQLALCHEMY_DATABASE_URI)
+    new_conn = dataset.connect(db_url)
 
     print("MIGRATING Challenges")
     for challenge in old_data["challenges"]:

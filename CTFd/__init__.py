@@ -236,7 +236,9 @@ def create_app(config="CTFd.config.Config"):
 
         # This allows any changes to the SQLALCHEMY_DATABASE_URI to get pushed back in
         # This is mostly so we can force MySQL's charset
-        app.config["SQLALCHEMY_DATABASE_URI"] = str(url)
+        app.config["SQLALCHEMY_DATABASE_URI"] = url.render_as_string(
+            hide_password=False
+        )
 
         # Register database
         db.init_app(app)

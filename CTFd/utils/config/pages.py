@@ -74,6 +74,6 @@ def get_page(route):
     ).fetchone()
     if page:
         # Convert the row into a transient ORM object so this change isn't commited accidentally
-        p = Pages(**page)
+        p = Pages(**page._mapping)
         return p
     return None
