@@ -1,6 +1,7 @@
 from flask import Blueprint, render_template, request, url_for
+from sqlalchemy import select
 
-from CTFd.models import Users
+from CTFd.models import Users, db
 from CTFd.utils import config
 from CTFd.utils.decorators import authed_only
 from CTFd.utils.decorators.visibility import (
@@ -25,11 +26,13 @@ def listing():
     if q:
         filters.append(getattr(Users, field).like("%{}%".format(q)))
 
-    users = (
-        Users.query.filter_by(banned=False, hidden=False)
-        .filter(*filters)
-        .order_by(Users.id.asc())
-        .paginate(per_page=50, error_out=False)
+    users = db.paginate(
+        select(Users)
+        .filter_by(banned=False, hidden=False)
+        .where(*filters)
+        .order_by(Users.id.asc()),
+        per_page=50,
+        error_out=False,
     )
 
     args = dict(request.args)
@@ -72,7 +75,9 @@ def private():
 def public(user_id):
     infos = get_infos()
     errors = get_errors()
-    user = Users.query.filter_by(id=user_id, banned=False, hidden=False).first_or_404()
+    user = db.first_or_404(
+        select(Users).filter_by(id=user_id, banned=False, hidden=False)
+    )
 
     if config.is_scoreboard_frozen():
         infos.append("Scoreboard has been frozen")

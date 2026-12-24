@@ -1,4 +1,5 @@
 from flask import Blueprint, abort, redirect, render_template, request, url_for
+from sqlalchemy import func, select
 
 from CTFd.cache import clear_team_session, clear_user_session
 from CTFd.exceptions import TeamTokenExpiredException, TeamTokenInvalidException
@@ -33,11 +34,13 @@ def listing():
     if q:
         filters.append(getattr(Teams, field).like("%{}%".format(q)))
 
-    teams = (
-        Teams.query.filter_by(hidden=False, banned=False)
-        .filter(*filters)
-        .order_by(Teams.id.asc())
-        .paginate(per_page=50, error_out=False)
+    teams = db.paginate(
+        select(Teams)
+        .filter_by(hidden=False, banned=False)
+        .where(*filters)
+        .order_by(Teams.id.asc()),
+        per_page=50,
+        error_out=False,
     )
 
     args = dict(request.args)
@@ -148,7 +151,9 @@ def join():
         teamname = request.form.get("name")
         passphrase = request.form.get("password", "").strip()
 
-        team = Teams.query.filter_by(name=teamname).first()
+        team = db.session.scalars(
+            select(Teams).filter_by(name=teamname).limit(1)
+        ).first()
 
         if errors:
             return (
@@ -199,7 +204,9 @@ def new():
         )
 
     num_teams_limit = int(get_config("num_teams", default=0))
-    num_teams = Teams.query.filter_by(banned=False, hidden=False).count()
+    num_teams = db.session.scalar(
+        select(func.count()).select_from(Teams).filter_by(banned=False, hidden=False)
+    )
     if num_teams_limit and num_teams >= num_teams_limit:
         abort(
             403,
@@ -232,7 +239,9 @@ def new():
 
         user = get_current_user()
 
-        existing_team = Teams.query.filter_by(name=teamname).first()
+        existing_team = db.session.scalars(
+            select(Teams).filter_by(name=teamname).limit(1)
+        ).first()
         if existing_team:
             errors.append("That team name is already taken")
         if not teamname:
@@ -240,7 +249,7 @@ def new():
 
         # Process additional user fields
         fields = {}
-        for field in TeamFields.query.all():
+        for field in db.session.scalars(select(TeamFields)).all():
             fields[field.id] = field
 
         entries = {}
@@ -267,10 +276,14 @@ def new():
 
         if bracket_id:
             valid_bracket = bool(
-                Brackets.query.filter_by(id=bracket_id, type="teams").first()
+                db.session.scalars(
+                    select(Brackets).filter_by(id=bracket_id, type="teams").limit(1)
+                ).first()
             )
         else:
-            if Brackets.query.filter_by(type="teams").count():
+            if db.session.scalar(
+                select(func.count()).select_from(Brackets).filter_by(type="teams")
+            ):
                 valid_bracket = False
             else:
                 valid_bracket = True
@@ -346,7 +359,7 @@ def private():
 
     team_id = user.team_id
 
-    team = Teams.query.filter_by(id=team_id).first_or_404()
+    team = db.first_or_404(select(Teams).filter_by(id=team_id))
     solves = team.get_solves()
     awards = team.get_awards()
 
@@ -377,7 +390,9 @@ def private():
 def public(team_id):
     infos = get_infos()
     errors = get_errors()
-    team = Teams.query.filter_by(id=team_id, banned=False, hidden=False).first_or_404()
+    team = db.first_or_404(
+        select(Teams).filter_by(id=team_id, banned=False, hidden=False)
+    )
     solves = team.get_solves()
     awards = team.get_awards()
 

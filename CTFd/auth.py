@@ -1,6 +1,7 @@
 import requests
 from flask import Blueprint, abort, redirect, render_template, request, session, url_for
 from flask_babel import lazy_gettext as _l
+from sqlalchemy import func, select
 
 from CTFd.cache import cache, clear_team_session, clear_user_session
 from CTFd.exceptions.email import (
@@ -57,7 +58,7 @@ def confirm(data=None):
                 errors=["Your confirmation link is invalid, please generate a new one"],
             )
 
-        user = Users.query.filter_by(email=user_email).first_or_404()
+        user = db.first_or_404(select(Users).filter_by(email=user_email))
         if user.verified:
             return redirect(url_for("views.settings"))
 
@@ -92,7 +93,7 @@ def confirm(data=None):
     if current_user.authed() is False:
         return redirect(url_for("auth.login"))
 
-    user = Users.query.filter_by(id=session["id"]).first_or_404()
+    user = db.first_or_404(select(Users).filter_by(id=session["id"]))
     if user.verified:
         return redirect(url_for("views.settings"))
 
@@ -140,7 +141,7 @@ def reset_password(data=None):
             return render_template("reset_password.html", mode="set")
         if request.method == "POST":
             password = request.form.get("password", "").strip()
-            user = Users.query.filter_by(email=email_address).first_or_404()
+            user = db.first_or_404(select(Users).filter_by(email=email_address))
             if user.oauth_id:
                 return render_template(
                     "reset_password.html",
@@ -183,7 +184,9 @@ def reset_password(data=None):
 
     if request.method == "POST":
         email_address = request.form["email"].strip()
-        user = Users.query.filter_by(email=email_address).first()
+        user = db.session.scalars(
+            select(Users).filter_by(email=email_address).limit(1)
+        ).first()
 
         get_errors()
 
@@ -239,7 +242,9 @@ def register():
         return redirect(url_for("challenges.listing"))
 
     num_users_limit = int(get_config("num_users", default=0))
-    num_users = Users.query.filter_by(banned=False, hidden=False).count()
+    num_users = db.session.scalar(
+        select(func.count()).select_from(Users).filter_by(banned=False, hidden=False)
+    )
     if num_users_limit and num_users >= num_users_limit:
         abort(
             403,
@@ -258,14 +263,18 @@ def register():
         bracket_id = request.form.get("bracket_id", None)
 
         name_len = len(name) == 0
-        names = (
-            Users.query.add_columns(Users.name, Users.id).filter_by(name=name).first()
-        )
-        emails = (
-            Users.query.add_columns(Users.email, Users.id)
+        names = db.session.execute(
+            select(Users)
+            .add_columns(Users.name, Users.id)
+            .filter_by(name=name)
+            .limit(1)
+        ).first()
+        emails = db.session.execute(
+            select(Users)
+            .add_columns(Users.email, Users.id)
             .filter_by(email=email_address)
-            .first()
-        )
+            .limit(1)
+        ).first()
         pass_short = len(password) == 0
         pass_long = len(password) > 128
         valid_email = validators.validate_email(email_address)
@@ -283,7 +292,7 @@ def register():
 
         # Process additional user fields
         fields = {}
-        for field in UserFields.query.all():
+        for field in db.session.scalars(select(UserFields)).all():
             fields[field.id] = field
 
         entries = {}
@@ -319,10 +328,14 @@ def register():
 
         if bracket_id:
             valid_bracket = bool(
-                Brackets.query.filter_by(id=bracket_id, type="users").first()
+                db.session.scalars(
+                    select(Brackets).filter_by(id=bracket_id, type="users").limit(1)
+                ).first()
             )
         else:
-            if Brackets.query.filter_by(type="users").count():
+            if db.session.scalar(
+                select(func.count()).select_from(Brackets).filter_by(type="users")
+            ):
                 valid_bracket = False
             else:
                 valid_bracket = True
@@ -465,9 +478,13 @@ def login():
 
         # Check if the user submitted an email address or a team name
         if validators.validate_email(name) is True:
-            user = Users.query.filter_by(email=name).first()
+            user = db.session.scalars(
+                select(Users).filter_by(email=name).limit(1)
+            ).first()
         else:
-            user = Users.query.filter_by(name=name).first()
+            user = db.session.scalars(
+                select(Users).filter_by(name=name).limit(1)
+            ).first()
 
         if user:
             if user.password is None:
@@ -588,11 +605,17 @@ def oauth_redirect():
             user_name = api_data["name"]
             user_email = api_data["email"]
 
-            user = Users.query.filter_by(email=user_email).first()
+            user = db.session.scalars(
+                select(Users).filter_by(email=user_email).limit(1)
+            ).first()
             if user is None:
                 # Respect the user count limit
                 num_users_limit = int(get_config("num_users", default=0))
-                num_users = Users.query.filter_by(banned=False, hidden=False).count()
+                num_users = db.session.scalar(
+                    select(func.count())
+                    .select_from(Users)
+                    .filter_by(banned=False, hidden=False)
+                )
                 if num_users_limit and num_users >= num_users_limit:
                     abort(
                         403,
@@ -621,12 +644,16 @@ def oauth_redirect():
                 team_id = api_data["team"]["id"]
                 team_name = api_data["team"]["name"]
 
-                team = Teams.query.filter_by(oauth_id=team_id).first()
+                team = db.session.scalars(
+                    select(Teams).filter_by(oauth_id=team_id).limit(1)
+                ).first()
                 if team is None:
                     num_teams_limit = int(get_config("num_teams", default=0))
-                    num_teams = Teams.query.filter_by(
-                        banned=False, hidden=False
-                    ).count()
+                    num_teams = db.session.scalar(
+                        select(func.count())
+                        .select_from(Teams)
+                        .filter_by(banned=False, hidden=False)
+                    )
                     if num_teams_limit and num_teams >= num_teams_limit:
                         abort(
                             403,

@@ -15,6 +15,7 @@ from flask import (
     url_for,
 )
 from jinja2.exceptions import TemplateNotFound
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from werkzeug.utils import safe_join
 
@@ -159,16 +160,18 @@ def setup():
             password = request.form["password"]
 
             name_len = len(name) == 0
-            names = (
-                Users.query.add_columns(Users.name, Users.id)
+            names = db.session.execute(
+                select(Users)
+                .add_columns(Users.name, Users.id)
                 .filter_by(name=name)
-                .first()
-            )
-            emails = (
-                Users.query.add_columns(Users.email, Users.id)
+                .limit(1)
+            ).first()
+            emails = db.session.execute(
+                select(Users)
+                .add_columns(Users.email, Users.id)
                 .filter_by(email=email)
-                .first()
-            )
+                .limit(1)
+            ).first()
             pass_short = len(password) == 0
             pass_long = len(password) > 128
             valid_email = validators.validate_email(request.form["email"])
@@ -333,7 +336,9 @@ def integrations():
 
 @views.route("/notifications", methods=["GET"])
 def notifications():
-    notifications = Notifications.query.order_by(Notifications.id.desc()).all()
+    notifications = db.session.scalars(
+        select(Notifications).order_by(Notifications.id.desc())
+    ).all()
     return render_template("notifications.html", notifications=notifications)
 
 
@@ -353,7 +358,7 @@ def settings():
             )
         )
 
-    tokens = UserTokens.query.filter_by(user_id=user.id).all()
+    tokens = db.session.scalars(select(UserTokens).filter_by(user_id=user.id)).all()
 
     prevent_name_change = get_config("prevent_name_change")
 
@@ -431,7 +436,7 @@ def files(path):
     :param path:
     :return:
     """
-    f = Files.query.filter_by(location=path).first_or_404()
+    f = db.first_or_404(select(Files).filter_by(location=path))
     if f.type == "challenge":
         if challenges_visible():
             if current_user.is_admin() is False:
@@ -461,8 +466,12 @@ def files(path):
             user_id = data.get("user_id")
             team_id = data.get("team_id")
             file_id = data.get("file_id")
-            user = Users.query.filter_by(id=user_id).first()
-            team = Teams.query.filter_by(id=team_id).first()
+            user = db.session.scalars(
+                select(Users).filter_by(id=user_id).limit(1)
+            ).first()
+            team = db.session.scalars(
+                select(Teams).filter_by(id=team_id).limit(1)
+            ).first()
 
             if not ctftime():
                 # It's not CTF time. The only edge case is if the CTF is ended
@@ -506,7 +515,7 @@ def files(path):
                 abort(404)
 
     elif f.type == "solution":
-        s = Solutions.query.filter_by(id=f.solution_id).first_or_404()
+        s = db.first_or_404(select(Solutions).filter_by(id=f.solution_id))
         if s.state != "visible" or s.challenge.state != "visible":
             # Admins can see solution files for preview purposes
             if current_user.is_admin() is True:

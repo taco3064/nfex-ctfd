@@ -1,7 +1,8 @@
 from flask import render_template, request, url_for
+from sqlalchemy import select
 
 from CTFd.admin import admin
-from CTFd.models import Challenges, Submissions
+from CTFd.models import Challenges, Submissions, db
 from CTFd.utils.decorators import admins_only
 from CTFd.utils.helpers.models import build_model_filters
 from CTFd.utils.modes import get_model
@@ -32,13 +33,16 @@ def submissions_listing(submission_type):
 
     Model = get_model()
 
-    submissions = (
-        Submissions.query.filter_by(**filters_by)
-        .filter(*filters)
+    submissions = db.paginate(
+        select(Submissions)
+        .filter_by(**filters_by)
+        .where(*filters)
         .join(Challenges)
         .join(Model)
-        .order_by(Submissions.date.desc())
-        .paginate(page=page, per_page=50, error_out=False)
+        .order_by(Submissions.date.desc()),
+        page=page,
+        per_page=50,
+        error_out=False,
     )
 
     args = dict(request.args)

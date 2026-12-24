@@ -1,7 +1,8 @@
 from flask import render_template, request
+from sqlalchemy import select
 
 from CTFd.admin import admin
-from CTFd.models import Pages
+from CTFd.models import Pages, db
 from CTFd.utils import markdown
 from CTFd.utils.config.pages import build_html, build_markdown
 from CTFd.utils.decorators import admins_only
@@ -10,7 +11,7 @@ from CTFd.utils.decorators import admins_only
 @admin.route("/admin/pages")
 @admins_only
 def pages_listing():
-    pages = Pages.query.all()
+    pages = db.session.scalars(select(Pages)).all()
     return render_template("admin/pages.html", pages=pages)
 
 
@@ -38,7 +39,7 @@ def pages_preview():
 @admin.route("/admin/pages/<int:page_id>")
 @admins_only
 def pages_detail(page_id):
-    page = Pages.query.filter_by(id=page_id).first_or_404()
+    page = db.first_or_404(select(Pages).filter_by(id=page_id))
     page_op = request.args.get("operation")
 
     if request.method == "GET" and page_op == "preview":

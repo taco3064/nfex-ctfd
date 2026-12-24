@@ -1,8 +1,9 @@
 from flask import render_template, request, url_for
+from sqlalchemy import select
 from sqlalchemy.sql import not_
 
 from CTFd.admin import admin
-from CTFd.models import Challenges, Teams, Tracking
+from CTFd.models import Challenges, Teams, Tracking, db
 from CTFd.utils.decorators import admins_only
 
 
@@ -19,10 +20,11 @@ def teams_listing():
         if Teams.__mapper__.has_property(field):
             filters.append(getattr(Teams, field).like("%{}%".format(q)))
 
-    teams = (
-        Teams.query.filter(*filters)
-        .order_by(Teams.id.asc())
-        .paginate(page=page, per_page=50, error_out=False)
+    teams = db.paginate(
+        select(Teams).where(*filters).order_by(Teams.id.asc()),
+        page=page,
+        per_page=50,
+        error_out=False,
     )
 
     args = dict(request.args)
@@ -47,7 +49,7 @@ def teams_new():
 @admin.route("/admin/teams/<int:team_id>")
 @admins_only
 def teams_detail(team_id):
-    team = Teams.query.filter_by(id=team_id).first_or_404()
+    team = db.first_or_404(select(Teams).filter_by(id=team_id))
 
     # Get members
     members = team.members
@@ -63,14 +65,16 @@ def teams_detail(team_id):
     # Get missing Challenges for all members
     # TODO: How do you mark a missing challenge for a team?
     solve_ids = [s.challenge_id for s in solves]
-    missing = Challenges.query.filter(not_(Challenges.id.in_(solve_ids))).all()
+    missing = db.session.scalars(
+        select(Challenges).where(not_(Challenges.id.in_(solve_ids)))
+    ).all()
 
     # Get addresses for all members
-    addrs = (
-        Tracking.query.filter(Tracking.user_id.in_(member_ids))
+    addrs = db.session.scalars(
+        select(Tracking)
+        .where(Tracking.user_id.in_(member_ids))
         .order_by(Tracking.date.desc())
-        .all()
-    )
+    ).all()
 
     return render_template(
         "admin/teams/team.html",
