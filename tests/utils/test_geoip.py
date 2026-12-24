@@ -247,3 +247,22 @@ def test_admin_address_window(create_geoip_app, small_database):
 
 def text_of(fragment):
     return html.unescape(re.sub(r"<[^>]*>", "", fragment)).strip()
+
+
+@pytest.mark.parametrize("address", ["8.8", "134744072", "0x8.8.8.8"])
+def test_packaged_database_abbreviated_number(create_geoip_app, address):
+    # Each is an old short way to write 8.8.8.8, not an address to look up
+    assert lookup(create_geoip_app(), address) == (None, None)
+
+
+def test_damaged_record(create_geoip_app, tmp_path):
+    path = tmp_path / "damaged.mmdb"
+    write_database(path, SMALL_DATABASE)
+    content = path.read_bytes()
+    # Spoils the country code of one record and leaves the file able to open
+    assert content.count(b"\x42SE") == 1
+    path.write_bytes(content.replace(b"\x42SE", b"\x00\xffE"))
+    app = create_geoip_app(GEOIP_DATABASE_PATH=str(path))
+
+    assert lookup(app, "192.0.2.1") == (None, None)
+    assert lookup(app, "198.51.100.1") == ("AU", None)

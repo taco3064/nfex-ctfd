@@ -114,7 +114,7 @@ marshmallow==2.21.0
     #   marshmallow-sqlalchemy
 marshmallow-sqlalchemy==0.23.1
     # via ctfd
-maxminddb==1.5.4
+maxminddb==3.3.0
     # via
     #   ctfd
     #   python-geoacumen-city

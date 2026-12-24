@@ -382,7 +382,7 @@ requires-dist = [
     { name = "jinja2", specifier = "==3.1.6" },
     { name = "marshmallow", specifier = "==2.21.0" },
     { name = "marshmallow-sqlalchemy", specifier = "==0.23.1" },
-    { name = "maxminddb", specifier = "==1.5.4" },
+    { name = "maxminddb", specifier = "==3.3.0" },
     { name = "nh3", specifier = "==0.3.7" },
     { name = "passlib", specifier = "==1.7.4" },
     { name = "pillow", specifier = "==13.0.0" },
@@ -785,9 +785,26 @@ wheels = [
 
 [[package]]
 name = "maxminddb"
-version = "1.5.4"
+version = "3.3.0"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/c4/0e/7c3e05b850dfa5d94d55c475d8b4e939e73347d9263740ed8ff83f945b21/maxminddb-1.5.4.tar.gz", hash = "sha256:f4d28823d9ca23323d113dc7af8db2087aa4f657fafc64ff8f7a8afda871425b", size = 282627, upload-time = "2020-05-05T20:03:47.042Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/9d/95/a9c0db6ee1622f438f4b7d4a27ef755a70fd50b85c0bb102cbc53c52c61f/maxminddb-3.3.0.tar.gz", hash = "sha256:bf0d031ae8536c3f255db2677712f32802a3075e19c5638fb39868e439fd8dfd", size = 548167, upload-time = "2026-11-17T22:05:20.788Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/f6/3e/5c5f50a969dbe69ea0736034d52de9255c4194d8696e40724fab4b08fcc2/maxminddb-3.3.0-cp311-cp311-macosx_10_9_universal2.whl", hash = "sha256:5f82f74e1e15cd828a55ab392d0fd80d4fc6d51eb31b5262d3481b7027c18efc", size = 64606, upload-time = "2026-11-17T22:03:26.929Z" },
+    { url = "https://files.pythonhosted.org/packages/7b/ab/1315a24bf04d4cef2ee46c67926490d2ad036e0d3f20addb0d5751013479/maxminddb-3.3.0-cp311-cp311-macosx_10_9_x86_64.whl", hash = "sha256:f19a0a42d3c99a80edd14d0bd972cb83993989c714d54d41f5fe170031aca7b8", size = 45254, upload-time = "2026-11-17T22:03:27.987Z" },
+    { url = "https://files.pythonhosted.org/packages/0d/7b/93dfadbabd87abaa6d0b809cb1f1dd371e2088b582aa030bb7444e3b2a41/maxminddb-3.3.0-cp311-cp311-macosx_11_0_arm64.whl", hash = "sha256:21f4f14eb7952be84ad8545c47b3dc6f74ec9c9376f558bfcc3010e8f39ab698", size = 44988, upload-time = "2026-11-17T22:03:28.974Z" },
+    { url = "https://files.pythonhosted.org/packages/47/55/96adab835f56c09c6374b00569226ec23a7cb63c81cc0b45d3a44b80757c/maxminddb-3.3.0-cp311-cp311-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:7b81da613941cc7d9e82db57c1772f6bef5c100954cacc7d9876232aca59505e", size = 117437, upload-time = "2026-11-17T22:03:30.012Z" },
+    { url = "https://files.pythonhosted.org/packages/9c/de/910c912b207a7da95cf5a0679f537c4f3ed488ef564d6dc7600b2747ceaa/maxminddb-3.3.0-cp311-cp311-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:258dae2eaf1d41fd2cec24c35f4416db1fc5f229bf4e166e48b95ec63a56a14c", size = 114539, upload-time = "2026-11-17T22:03:31.114Z" },
+    { url = "https://files.pythonhosted.org/packages/f1/14/e567905ed0c86fbcd162d203ca4ee1d35cd93e36661635b786d74b52dc31/maxminddb-3.3.0-cp311-cp311-musllinux_1_2_aarch64.whl", hash = "sha256:9add6485ddb57071d919dcb8ee98617392d143ac39dad797d9786701d8397c7c", size = 114279, upload-time = "2026-11-17T22:03:32.579Z" },
+    { url = "https://files.pythonhosted.org/packages/50/92/7e909b5cbd9716f11e24e23591daa932f05c6311cdddede82659ca3294da/maxminddb-3.3.0-cp311-cp311-musllinux_1_2_x86_64.whl", hash = "sha256:de07a78680594a9b4c49bab13c7b3d280068ee4846a1580787ed3ca800e1604f", size = 112400, upload-time = "2026-11-17T22:03:33.738Z" },
+    { url = "https://files.pythonhosted.org/packages/5a/c8/5df5035449024bc0139752bd7d8740878165ffcdbb945f84a8452d72f856/maxminddb-3.3.0-cp311-cp311-win32.whl", hash = "sha256:5c35330ff224d61c10a3d3b3d34eeb9b21cbb1639a8bfe7a7a8dc9eda745ca33", size = 44185, upload-time = "2026-11-17T22:03:34.808Z" },
+    { url = "https://files.pythonhosted.org/packages/d4/06/742c45f178595d4eb4d28799c31164737628310ce75f59500da30d729415/maxminddb-3.3.0-cp311-cp311-win_amd64.whl", hash = "sha256:b7ba63a56028e629205ecf09820a92247a43f2ec90177aebbc745a36d7504805", size = 46076, upload-time = "2026-11-17T22:03:35.814Z" },
+    { url = "https://files.pythonhosted.org/packages/11/1d/c863dea912586b6bc96fe659d54843544457fc47da5aea4276f8fc73f03c/maxminddb-3.3.0-cp311-cp311-win_arm64.whl", hash = "sha256:ec86c26da32501ba0fa0ed47de784c61500614b1b2d9e2a78e6c621bdd17d2c1", size = 44974, upload-time = "2026-11-17T22:03:36.882Z" },
+    { url = "https://files.pythonhosted.org/packages/c0/17/55f79009cef04f8e38d65a89e1c15bf5f961a5c55c229d13138840bf166f/maxminddb-3.3.0-pp311-pypy311_pp80-macosx_10_15_x86_64.whl", hash = "sha256:0ce3807a0152b15d3f21786df65b111a8125bbf6791116f8f7fc4bfa9400f1b3", size = 43924, upload-time = "2026-11-17T22:05:08.681Z" },
+    { url = "https://files.pythonhosted.org/packages/e2/e4/ec2a7b76667b49e129fdc40e4988fb6a06383742324a48c3f400343f0b44/maxminddb-3.3.0-pp311-pypy311_pp80-macosx_11_0_arm64.whl", hash = "sha256:e30ded32a953398b001a8856ddd2eae2ff79656cf25db62b26fdf8fc3e7597f5", size = 43656, upload-time = "2026-11-17T22:05:09.839Z" },
+    { url = "https://files.pythonhosted.org/packages/9d/06/53f27499cf10051d83d7b4f7893cd5fa9e711032bd9d1cfc78c49985b17b/maxminddb-3.3.0-pp311-pypy311_pp80-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl", hash = "sha256:e0971046ef19aa64e77446e45d8a87a7aa4a7b867312253d0ae90f12dd53ab6c", size = 48934, upload-time = "2026-11-17T22:05:10.905Z" },
+    { url = "https://files.pythonhosted.org/packages/b0/1b/685753b85afe8e8e83d0e4dce9399e7422d1313433d4a359bcdd7e47addf/maxminddb-3.3.0-pp311-pypy311_pp80-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl", hash = "sha256:c85a62953aece0e4ae5ae54bfef64bd6b5af5945febfb9d587cbca848b9e4bd9", size = 47873, upload-time = "2026-11-17T22:05:12.555Z" },
+    { url = "https://files.pythonhosted.org/packages/8f/34/0705d5655d16da6138511d492be79a14010fb17d8b28c7c4e3acfd5c1d13/maxminddb-3.3.0-pp311-pypy311_pp80-win_amd64.whl", hash = "sha256:fcaf3aa27b2872da169818c5f44bd55161ef509f83216cb9669499a0aa0f41cb", size = 107081, upload-time = "2026-11-17T22:05:13.595Z" },
+]
 
 [[package]]
 name = "moto"
