@@ -25,7 +25,7 @@
 
 **Plugins that use passlib directly**
 
-Names that passlib had marked as deprecated, many of them since 1.6, are gone:
+These names are gone, most of them ones that passlib had marked as deprecated, many since 1.6:
 
 - `passlib.context.CryptPolicy`, `CryptContext.policy` and the `policy=` argument: use `CryptContext` itself (`from_string()`, `from_path()`, `to_dict()`, `to_string()`, `schemes()`, `handler()`).
 - `CryptContext.replace()`: use `copy(...)` for a changed copy, or `update(...)` to change in place.
@@ -33,10 +33,15 @@ Names that passlib had marked as deprecated, many of them since 1.6, are gone:
 - `HtpasswdFile` and `HtdigestFile` methods `.update()`, `.verify()` and `.find()`: use `set_password()`, `check_password()` and `get_hash()`.
 - The `default=` and `autoload=` arguments, `encoding=None` and `load(force=...)` of those two classes: use `default_scheme=`, `new=True`, a real encoding and `load_if_changed()`.
 - `passlib.hash.unix_fallback`: use `unix_disabled`, which never accepts a password.
-- `passlib.hosts.host_context`, `passlib.utils.safe_crypt`, `passlib.utils.test_crypt` and the `os_crypt` backend: use the hash classes in `passlib.hash`, or a named context such as `passlib.hosts.linux_context`.
+- `passlib.hosts.host_context`, `passlib.hosts.unix_crypt_schemes`, `passlib.utils.safe_crypt`, `passlib.utils.is_safe_crypt_input`, `passlib.utils.test_crypt` and the `os_crypt` backend: use the hash classes in `passlib.hash`, or a named context such as `passlib.hosts.linux_context`.
 - `passlib.win32` and `nthash.raw_nthash()`: use `passlib.hash.lmhash` and `nthash`, and `nthash.raw()`.
 - The `pybcrypt` and `bcryptor` backends of `bcrypt`: use the `bcrypt` package, which the platform installs.
-- `passlib.tests` and the helpers for Python 2 in `passlib.utils` and `passlib.utils.compat`.
+- `passlib.utils.MissingBackendError` and `passlib.utils.handlers.MissingBackendError`: use `passlib.exc.MissingBackendError`.
+- `passlib.utils.str_consteq`: use `passlib.utils.consteq`.
+- `passlib.utils.pbkdf2.norm_hash_name`: use `passlib.crypto.digest.norm_hash_name`.
+- `passlib.utils.des.mdes_encrypt_int_block`: use `passlib.crypto.des.des_encrypt_int_block`.
+- The `supported_by_fastpbkdf2` and `supported_by_hashlib_pbkdf2` properties of the digest information that `passlib.crypto.digest.lookup_hash()` returns: there is no replacement; remove them.
+- `passlib.tests`, the helpers for Python 2 in `passlib.utils` and `passlib.utils.compat`, and `passlib.utils.JYTHON`.
 
 **Miscellaneous**
 
