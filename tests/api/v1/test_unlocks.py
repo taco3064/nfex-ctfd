@@ -207,8 +207,7 @@ def test_api_unlock_hints_race(same_hint, points):
     try:
         app = create_ctfd(config=RedisConfig)
     except ConnectionError:
-        print("Failed to connect to redis. Skipping test.")
-        return
+        pytest.skip("Redis is not reachable")
 
     if app.config["SQLALCHEMY_DATABASE_URI"].startswith("sqlite"):
         destroy_ctfd(app)

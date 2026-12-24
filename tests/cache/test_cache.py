@@ -1,6 +1,7 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 
+import pytest
 from redis.exceptions import ConnectionError
 
 from CTFd.cache import clear_all_user_sessions, clear_user_session
@@ -94,7 +95,7 @@ def test_redis_cache_subclass_commands():
     try:
         app = create_ctfd(config=RedisConfig)
     except ConnectionError:
-        print("Failed to connect to redis. Skipping test.")
+        pytest.skip("Redis is not reachable")
     else:
         with app.app_context():
             from CTFd.cache import cache
