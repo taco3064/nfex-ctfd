@@ -13,6 +13,8 @@
 - In a plugin's own Pydantic models, an `Optional` field now needs `= None` to stay optional, and numbers are no longer turned into text
 - Dictionary specs for `validate_args` that use plain `str` and `int` types, and models from `sqlalchemy_to_pydantic`, work as before. Other types in a spec, such as `Optional[str]`, follow the Pydantic 2 rules
 - A subclass of the API response classes that reads `definitions` from the schema must read `$defs`
+- Plugins that use the Redis client directly (`cache.cache._write_client`, or their own `redis.Redis`) must check how they read the answers of commands whose [response format changed](https://redis.readthedocs.io/en/stable/unified_responses.html). The shared client now uses the new formats
+- A plugin's own `redis.Redis` client also gets the new defaults for connection limits, timeouts and retries
 
 **Plugins that use SQLAlchemy-Utils directly**
 
@@ -61,6 +63,10 @@ These names are gone, most of them ones that passlib had marked as deprecated, m
 - If you install gunicorn separately and use the gevent worker, install `gunicorn[gevent]`
 - Connections to MySQL and MariaDB now use TLS when the server offers it. If a server only offers TLS versions older than 1.2, the connection fails; update the server, or add `?ssl_disabled=true` to `DATABASE_URL`. Any value turns TLS off, so leave the option out to keep TLS. Installations that use the separate `DATABASE_*` settings must switch to `DATABASE_URL` to set it.
 - When `ssl_ca` or another certificate option is set, a server without TLS is now refused.
+- The Redis client (`redis` package) is now version 8
+- With `rediss://`, the server's certificate must now name the Redis host. Where that is not possible, add `?ssl_check_hostname=False` to `REDIS_URL`
+- A Redis server that does not answer within 5 seconds now causes an error. `?socket_timeout=` in `REDIS_URL` changes the limit
+- Redis servers older than version 6 still work, but a warning is logged for each new connection. `?protocol=2` in `REDIS_URL` avoids it
 
 # 3.8.9 / 2026-10-21
 
