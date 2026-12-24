@@ -56,7 +56,7 @@ def test_csv_exports_list_each_account_once():
         team_ids = sorted(str(team.id) for team in teams)
         member_ids = sorted(str(m.id) for team in teams for m in team.members)
         # The admin is a user without a team
-        user_ids = sorted(str(user_id) for user_id, in app.db.session.query(Users.id))
+        user_ids = sorted(map(str, app.db.session.scalars(select(Users.id))))
 
         for name, expected in (
             ("users", user_ids),
