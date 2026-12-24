@@ -90,7 +90,7 @@ def test_redis_cache_subclass_commands():
     class RedisConfig(TestingConfig):
         REDIS_URL = "redis://localhost:6379/1"
         CACHE_REDIS_URL = "redis://localhost:6379/1"
-        CACHE_TYPE = "redis"
+        CACHE_TYPE = "RedisCache"
 
     try:
         app = create_ctfd(config=RedisConfig)

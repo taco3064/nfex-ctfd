@@ -76,6 +76,7 @@ FAR_FUTURE = 4102444800
 
 # Redis databases 1 to 6 are used by other tests, and tests run in parallel
 BACKENDS = ["filesystem", "redis"]
+CACHE_TYPES = {"filesystem": "FileSystemCache", "redis": "RedisCache"}
 
 
 @contextmanager
@@ -87,7 +88,7 @@ def stored_app(backend, redis_db):
 
     class StoredConfig(TestingConfig):
         SECRET_KEY = RECORDED_SECRET_KEY
-        CACHE_TYPE = backend
+        CACHE_TYPE = CACHE_TYPES[backend]
         CACHE_THRESHOLD = 0
 
     cache_dir = None

@@ -202,7 +202,7 @@ def test_api_unlock_hints_race(same_hint, points):
     class RedisConfig(TestingConfig):
         REDIS_URL = "redis://localhost:6379/6"
         CACHE_REDIS_URL = "redis://localhost:6379/6"
-        CACHE_TYPE = "redis"
+        CACHE_TYPE = "RedisCache"
 
     try:
         app = create_ctfd(config=RedisConfig)
@@ -229,9 +229,7 @@ def test_api_unlock_hints_race(same_hint, points):
         user_id = Users.query.filter_by(name="user").first().id
         gen_award(app.db, user_id=user_id, value=points)
 
-        session_cookie = next(
-            cookie.value for cookie in client.cookie_jar if cookie.name == "session"
-        )
+        session_cookie = client.get_cookie("session").value
 
         release = threading.Barrier(worker_count)
         statuses = []
@@ -239,7 +237,7 @@ def test_api_unlock_hints_race(same_hint, points):
 
         def worker(hint_id):
             with app.app_context(), app.test_client() as tclient:
-                tclient.set_cookie("localhost", "session", session_cookie)
+                tclient.set_cookie("session", session_cookie)
                 release.wait(timeout=10)
                 # Retry while another unlock holds the lock like a persistent client would
                 for _ in range(200):

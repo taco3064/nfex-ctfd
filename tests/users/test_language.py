@@ -39,7 +39,7 @@ def set_default_locale(app, language):
 
 
 def set_language_cookie(client, language):
-    client.set_cookie("localhost", "language", language)
+    client.set_cookie("language", language)
 
 
 def get_page(client, url, browser_language=None):

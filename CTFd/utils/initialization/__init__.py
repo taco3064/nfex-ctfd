@@ -196,9 +196,9 @@ def init_logs(app):
 
 
 def init_events(app):
-    if app.config.get("CACHE_TYPE") == "redis":
+    if app.config.get("CACHE_TYPE") == "RedisCache":
         app.events_manager = RedisEventManager()
-    elif app.config.get("CACHE_TYPE") == "filesystem":
+    elif app.config.get("CACHE_TYPE") == "FileSystemCache":
         app.events_manager = EventManager()
     else:
         app.events_manager = EventManager()

@@ -103,7 +103,6 @@ def test_a_new_start_checks_for_updates_before_the_wait_is_over():
 @pytest.fixture
 def production_mode(monkeypatch):
     monkeypatch.delenv("FLASK_DEBUG", raising=False)
-    monkeypatch.delenv("FLASK_ENV", raising=False)
 
 
 def start_at(time_of_day):

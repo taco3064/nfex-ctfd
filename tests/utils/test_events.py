@@ -102,7 +102,7 @@ def test_redis_event_manager_installed():
     class RedisConfig(TestingConfig):
         REDIS_URL = "redis://localhost:6379/1"
         CACHE_REDIS_URL = "redis://localhost:6379/1"
-        CACHE_TYPE = "redis"
+        CACHE_TYPE = "RedisCache"
 
     try:
         app = create_ctfd(config=RedisConfig)
@@ -120,7 +120,7 @@ def test_redis_event_manager_subscription():
     class RedisConfig(TestingConfig):
         REDIS_URL = "redis://localhost:6379/2"
         CACHE_REDIS_URL = "redis://localhost:6379/2"
-        CACHE_TYPE = "redis"
+        CACHE_TYPE = "RedisCache"
 
     try:
         app = create_ctfd(config=RedisConfig)
@@ -163,7 +163,7 @@ def test_redis_event_manager_publish():
     class RedisConfig(TestingConfig):
         REDIS_URL = "redis://localhost:6379/3"
         CACHE_REDIS_URL = "redis://localhost:6379/3"
-        CACHE_TYPE = "redis"
+        CACHE_TYPE = "RedisCache"
 
     try:
         app = create_ctfd(config=RedisConfig)
