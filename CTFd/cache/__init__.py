@@ -12,6 +12,25 @@ class CTFdCache(Cache):
     Ideally likely we should have our own isolated redis connection but that might introduce more issues
     """
 
+    def init_app(self, app, config=None):
+        """
+        Set the Redis client options CTFd relies on before the client is built.
+        A CACHE_OPTIONS that is already configured is left as it is, and options
+        in CACHE_REDIS_URL override these.
+        """
+        if app.config.get("CACHE_TYPE") == "redis":
+            app.config.setdefault(
+                "CACHE_OPTIONS",
+                {
+                    # With gevent every request in progress can hold a connection,
+                    # so the client's default limit of 100 would make requests fail
+                    "max_connections": 2**31,
+                    # Answer in the response formats redis-py recommends
+                    "legacy_responses": False,
+                },
+            )
+        super().init_app(app, config)
+
     def inc(self, *args, **kwargs):
         """
         Support redis INCR in flask-caching
