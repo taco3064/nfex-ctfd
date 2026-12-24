@@ -282,7 +282,7 @@ def test_challenges_with_max_attempts_one_race():
     class RedisConfig(TestingConfig):
         REDIS_URL = "redis://localhost:6379/5"
         CACHE_REDIS_URL = "redis://localhost:6379/5"
-        CACHE_TYPE = "redis"
+        CACHE_TYPE = "RedisCache"
 
     try:
         app = create_ctfd(config=RedisConfig)
@@ -305,9 +305,7 @@ def test_challenges_with_max_attempts_one_race():
 
         gen_flag(app.db, challenge_id=chal_id, content="flag")
 
-        session_cookie = next(
-            cookie.value for cookie in client.cookie_jar if cookie.name == "session"
-        )
+        session_cookie = client.get_cookie("session").value
 
         # Every submission is wrong so the outcome doesn't depend on which
         # thread wins the race, only on how many submissions get evaluated
@@ -318,7 +316,7 @@ def test_challenges_with_max_attempts_one_race():
 
         def worker():
             with app.app_context(), app.test_client() as tclient:
-                tclient.set_cookie("localhost", "session", session_cookie)
+                tclient.set_cookie("session", session_cookie)
                 release.wait(timeout=10)
                 r = tclient.post(
                     "/api/v1/challenges/attempt",

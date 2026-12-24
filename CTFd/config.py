@@ -1,4 +1,5 @@
 import configparser
+import hashlib
 import json
 import os
 from distutils.util import strtobool
@@ -144,12 +145,15 @@ class ServerConfig(object):
 
     SQLALCHEMY_DATABASE_URI = DATABASE_URL
     if CACHE_REDIS_URL:
-        CACHE_TYPE: str = "redis"
+        CACHE_TYPE: str = "RedisCache"
     else:
-        CACHE_TYPE: str = "filesystem"
+        CACHE_TYPE: str = "FileSystemCache"
         CACHE_DIR: str = os.path.join(
             os.path.dirname(__file__), os.pardir, ".data", "filesystem_cache"
         )
+        # Cache files are named by the hash of their key. Files written by
+        # earlier releases, sessions included, must still be found.
+        CACHE_FILE_HASH_METHOD = hashlib.md5
         # Override the threshold of cached values on the filesystem. The default is 500. Don't change unless you know what you're doing.
         CACHE_THRESHOLD: int = 0
 
@@ -353,7 +357,7 @@ class TestingConfig(ServerConfig):
     SERVER_NAME = "localhost"
     UPDATE_CHECK = False
     REDIS_URL = None
-    CACHE_TYPE = "simple"
+    CACHE_TYPE = "SimpleCache"
     CACHE_THRESHOLD = 500
     SAFE_MODE = True
 

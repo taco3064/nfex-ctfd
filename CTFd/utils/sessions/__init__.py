@@ -63,6 +63,20 @@ class CachingSessionInterface(SessionInterface):
         self.use_signer = use_signer
         self.permanent = permanent
 
+    def get_cookie_domain(self, app):
+        """
+        Use SESSION_COOKIE_DOMAIN, or else the host of a SERVER_NAME with a dot.
+        Earlier releases set the cookie on that domain. A cookie without it would
+        be kept beside the earlier one, which the browser sends first, so signing
+        in would fail until the earlier cookie expired.
+        """
+        domain = app.config["SESSION_COOKIE_DOMAIN"]
+        if domain is not None:
+            return domain or None
+
+        host = (app.config["SERVER_NAME"] or "").rsplit(":", 1)[0].lstrip(".")
+        return host if "." in host else None
+
     def open_session(self, app, request):
         sid = request.cookies.get(app.config["SESSION_COOKIE_NAME"])
         if not sid:
@@ -117,7 +131,7 @@ class CachingSessionInterface(SessionInterface):
             )
 
             if self.use_signer:
-                session_id = sign(want_bytes(session.sid))
+                session_id = sign(want_bytes(session.sid)).decode()
             else:
                 session_id = session.sid
 

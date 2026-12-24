@@ -18,7 +18,7 @@ def build_app(**config):
 
 
 def redis_client(url=REDIS_URL):
-    app = build_app(CACHE_TYPE="redis", CACHE_REDIS_URL=url)
+    app = build_app(CACHE_TYPE="RedisCache", CACHE_REDIS_URL=url)
     with app.app_context():
         return cache.cache._write_client
 
@@ -46,6 +46,6 @@ def test_redis_url_option_overrides_the_default():
 
 
 def test_other_cache_types_receive_no_redis_options():
-    app = build_app(CACHE_TYPE="simple")
+    app = build_app(CACHE_TYPE="SimpleCache")
 
     assert "CACHE_OPTIONS" not in app.config

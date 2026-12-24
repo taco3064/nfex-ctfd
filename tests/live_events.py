@@ -207,7 +207,7 @@ def redis_listener():
     name = f"live-events-{uuid.uuid4().hex}"
     channel = name
     app = Flask(__name__)
-    app.config["CACHE_TYPE"] = "redis"
+    app.config["CACHE_TYPE"] = "RedisCache"
     app.config["CACHE_REDIS_URL"] = f"redis://localhost:6379/1?client_name={name}"
     cache.init_app(app)
     with app.app_context():

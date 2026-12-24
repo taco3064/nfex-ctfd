@@ -18,7 +18,7 @@ class CTFdCache(Cache):
         A CACHE_OPTIONS that is already configured is left as it is, and options
         in CACHE_REDIS_URL override these.
         """
-        if app.config.get("CACHE_TYPE") == "redis":
+        if app.config.get("CACHE_TYPE") == "RedisCache":
             app.config.setdefault(
                 "CACHE_OPTIONS",
                 {
@@ -46,7 +46,7 @@ class CTFdCache(Cache):
         """
         Support redis EXPIRE in flask-caching
         """
-        if current_app.config["CACHE_TYPE"] == "redis":
+        if current_app.config["CACHE_TYPE"] == "RedisCache":
             return self.cache._write_client.expire(
                 f"{self.cache.key_prefix}{key}", timeout
             )

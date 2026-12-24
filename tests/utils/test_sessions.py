@@ -1,6 +1,8 @@
 from unittest.mock import Mock, patch
 from uuid import UUID
 
+import pytest
+
 from tests.helpers import create_ctfd, destroy_ctfd, login_as_user, register_user
 
 
@@ -93,4 +95,26 @@ def test_session_with_duplicate_session_id():
             login_as_user(app)
         with patch(target="CTFd.utils.sessions.uuid4", new=uuid_mock):
             login_as_user(app, name="user1")
+    destroy_ctfd(app)
+
+
+@pytest.mark.parametrize(
+    "server_name, cookie_domain, expected",
+    [
+        ("ctf.example.com", None, "ctf.example.com"),
+        ("ctf.example.com:8000", None, "ctf.example.com"),
+        ("ctf.example.com", "example.com", "example.com"),
+        ("localhost", None, None),
+    ],
+)
+def test_session_cookie_domain(server_name, cookie_domain, expected):
+    app = create_ctfd()
+    app.config["SERVER_NAME"] = server_name
+    app.config["SESSION_COOKIE_DOMAIN"] = cookie_domain
+    with app.app_context():
+        with app.test_client() as client:
+            r = client.get("/", base_url=f"http://{server_name}")
+            attributes = r.headers["Set-Cookie"].split("; ")
+            domains = [a for a in attributes if a.startswith("Domain=")]
+            assert domains == ([f"Domain={expected}"] if expected else [])
     destroy_ctfd(app)

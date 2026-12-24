@@ -47,7 +47,7 @@ def ctfd_app(backend, **settings):
     if backend == "redis":
         Config.REDIS_URL = REDIS_URL
         Config.CACHE_REDIS_URL = REDIS_URL
-        Config.CACHE_TYPE = "redis"
+        Config.CACHE_TYPE = "RedisCache"
         # Keeps parallel workers from reading or clearing each other's keys
         Config.CACHE_KEY_PREFIX = f"test-{uuid.uuid4().hex}:"
     for key, value in settings.items():

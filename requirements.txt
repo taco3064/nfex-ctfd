@@ -20,13 +20,15 @@ banal==1.0.6
     # via dataset
 bcrypt==4.0.1
     # via ctfd
+blinker==1.9.0
+    # via flask
 boto3==1.45.2
     # via ctfd
 botocore==1.45.8
     # via
     #   boto3
     #   s3transfer
-cachelib==0.9.0
+cachelib==0.17.2
     # via flask-caching
 certifi==2026.10.19
     # via requests
@@ -49,7 +51,7 @@ cryptography==50.0.2
     # via pymysql
 dataset==1.6.2
     # via ctfd
-flask==2.2.5
+flask==3.1.3
     # via
     #   ctfd
     #   flask-babel
@@ -60,7 +62,7 @@ flask==2.2.5
     #   flask-sqlalchemy
 flask-babel==4.0.0
     # via ctfd
-flask-caching==2.4.1
+flask-caching==2.5.1
     # via ctfd
 flask-marshmallow==0.10.1
     # via ctfd
@@ -107,6 +109,7 @@ mako==1.3.12
     # via alembic
 markupsafe==3.0.2
     # via
+    #   flask
     #   jinja2
     #   mako
     #   werkzeug
@@ -199,7 +202,7 @@ urllib3==2.8.1
     #   botocore
     #   ctfd
     #   requests
-werkzeug==2.2.3
+werkzeug==3.1.9
     # via
     #   ctfd
     #   flask
