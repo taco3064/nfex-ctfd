@@ -1,6 +1,12 @@
+import pytest
 from marshmallow import ValidationError
 
-from CTFd.utils.validators import is_safe_url, validate_country_code, validate_email
+from CTFd.utils.validators import (
+    is_safe_url,
+    validate_country_code,
+    validate_email,
+    validate_website,
+)
 from tests.helpers import create_ctfd, destroy_ctfd
 
 
@@ -200,6 +206,19 @@ def test_validate_country_code():
         validate_country_code("ZZ")
     except ValidationError:
         pass
+
+
+def test_validate_website():
+    """Empty text and http or https addresses pass, anything else is refused"""
+    for website in ("", "http://examplectf.com", "https://examplectf.com/path"):
+        assert validate_website(website) is None
+
+    for website in ("ftp://examplectf.com", "javascript:alert(1)", "examplectf.com"):
+        with pytest.raises(ValidationError) as e:
+            validate_website(website)
+        assert e.value.messages == [
+            "Websites must be a proper URL starting with http or https"
+        ]
 
 
 def test_validate_email():

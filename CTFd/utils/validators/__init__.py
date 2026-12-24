@@ -3,7 +3,7 @@ import unicodedata
 from urllib.parse import urljoin, urlparse, urlsplit
 
 from flask import request
-from marshmallow import ValidationError
+from marshmallow import ValidationError, validate
 
 from CTFd.constants.languages import LANGUAGE_NAMES
 from CTFd.models import Users
@@ -93,6 +93,16 @@ def validate_language(language):
         return
     if LANGUAGE_NAMES.get(language) is None:
         raise ValidationError("Invalid Language")
+
+
+def validate_website(website):
+    """Accept an http or https URL, or empty text so a website can be removed"""
+    if not website:
+        return
+    validate.URL(
+        error="Websites must be a proper URL starting with http or https",
+        schemes={"http", "https"},
+    )(website)
 
 
 def validate_hex_color(color):

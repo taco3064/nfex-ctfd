@@ -1,13 +1,14 @@
-from marshmallow import fields
-from marshmallow.exceptions import ValidationError
-from marshmallow_sqlalchemy import field_for
+from typing import Any
+
+from marshmallow import ValidationError, fields
+from marshmallow_sqlalchemy import auto_field
 
 from CTFd.models import Configs
 from CTFd.schemas.base import BaseSchema
 from CTFd.utils import string_types
 
 
-class ConfigValueField(fields.Field):
+class ConfigValueField(fields.Field[Any]):
     """
     Custom value field for Configs so that we can perform validation of values
     """
@@ -31,7 +32,7 @@ class ConfigSchema(BaseSchema):
         dump_only = ("id",)
 
     views = {"admin": ["id", "key", "value"]}
-    key = field_for(Configs, "key", required=True)
+    key = auto_field(required=True)
     value = ConfigValueField(allow_none=True, required=True)
 
     def __init__(self, view=None, *args, **kwargs):

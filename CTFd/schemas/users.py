@@ -1,16 +1,20 @@
 from marshmallow import ValidationError, post_dump, pre_load, validate
 from marshmallow.fields import Nested, String
-from marshmallow_sqlalchemy import field_for
+from marshmallow_sqlalchemy import auto_field
 from sqlalchemy.orm import load_only
 
 from CTFd.models import Brackets, UserFieldEntries, UserFields, Users
-from CTFd.schemas.base import BaseSchema, Integer
+from CTFd.schemas.base import BaseSchema
 from CTFd.schemas.fields import UserFieldEntriesSchema
 from CTFd.utils import get_config, string_types
 from CTFd.utils.crypto import verify_password
 from CTFd.utils.email import check_email_is_blacklisted, check_email_is_whitelisted
 from CTFd.utils.user import get_current_user, is_admin
-from CTFd.utils.validators import validate_country_code, validate_language
+from CTFd.utils.validators import (
+    validate_country_code,
+    validate_language,
+    validate_website,
+)
 
 
 class UserSchema(BaseSchema):
@@ -22,43 +26,24 @@ class UserSchema(BaseSchema):
         # Read and written through `fields` below
         exclude = ("field_entries",)
 
-    name = field_for(
-        Users,
-        "name",
+    name = auto_field(
         required=True,
         allow_none=False,
         validate=[
             validate.Length(min=1, max=128, error="User names must not be empty")
         ],
     )
-    email = field_for(
-        Users,
-        "email",
+    email = auto_field(
         allow_none=False,
         validate=[
             validate.Email(error="Emails must be a properly formatted email address"),
             validate.Length(min=1, max=128, error="Emails must not be empty"),
         ],
     )
-    website = field_for(
-        Users,
-        "website",
-        validate=[
-            # This is a dirty hack to let website accept empty strings so you can remove your website
-            lambda website: (
-                validate.URL(
-                    error="Websites must be a proper URL starting with http or https",
-                    schemes={"http", "https"},
-                )(website)
-                if website
-                else True
-            )
-        ],
-    )
-    language = field_for(Users, "language", validate=[validate_language])
-    country = field_for(Users, "country", validate=[validate_country_code])
-    password = field_for(Users, "password", required=True, allow_none=False)
-    bracket_id = field_for(Users, "bracket_id", field_class=Integer)
+    website = auto_field(validate=[validate_website])
+    language = auto_field(validate=[validate_language])
+    country = auto_field(validate=[validate_country_code])
+    password = auto_field(required=True, allow_none=False)
     bracket_name = String(attribute="bracket.name", dump_only=True, dump_default=None)
     fields = Nested(UserFieldEntriesSchema, many=True, attribute="field_entries")
 

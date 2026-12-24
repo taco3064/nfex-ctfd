@@ -1,6 +1,5 @@
-from marshmallow import fields, validate, validates
-from marshmallow.exceptions import ValidationError
-from marshmallow_sqlalchemy import field_for
+from marshmallow import ValidationError, fields, validate, validates
+from marshmallow_sqlalchemy import auto_field
 
 from CTFd.models import Challenges, Modules
 from CTFd.schemas.base import BaseSchema, Integer
@@ -31,9 +30,7 @@ class ChallengeSchema(BaseSchema):
         include_fk = True
         dump_only = ("id",)
 
-    name = field_for(
-        Challenges,
-        "name",
+    name = auto_field(
         validate=[
             validate.Length(
                 min=0,
@@ -43,9 +40,7 @@ class ChallengeSchema(BaseSchema):
         ],
     )
 
-    category = field_for(
-        Challenges,
-        "category",
+    category = auto_field(
         validate=[
             validate.Length(
                 min=0,
@@ -55,9 +50,7 @@ class ChallengeSchema(BaseSchema):
         ],
     )
 
-    description = field_for(
-        Challenges,
-        "description",
+    description = auto_field(
         allow_none=True,
         validate=[
             validate.Length(
@@ -68,10 +61,7 @@ class ChallengeSchema(BaseSchema):
         ],
     )
 
-    position = field_for(
-        Challenges,
-        "position",
-        field_class=Integer,
+    position = auto_field(
         validate=[
             validate.Range(
                 min=0,
@@ -81,10 +71,7 @@ class ChallengeSchema(BaseSchema):
         ],
     )
 
-    max_attempts = field_for(
-        Challenges,
-        "max_attempts",
-        field_class=Integer,
+    max_attempts = auto_field(
         allow_none=False,
         error_messages={
             "null": "Challenge could not be saved. Max attempts cannot be null, use 0 for unlimited attempts"
@@ -97,11 +84,7 @@ class ChallengeSchema(BaseSchema):
         ],
     )
 
-    requirements = field_for(
-        Challenges,
-        "requirements",
-        validate=[ChallengeRequirementsValidator()],
-    )
+    requirements = auto_field(validate=[ChallengeRequirementsValidator()])
 
     module_ids = fields.List(Integer(), allow_none=True)
 
