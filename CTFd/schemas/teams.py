@@ -1,9 +1,10 @@
 from marshmallow import ValidationError, post_dump, pre_load, validate
 from marshmallow.fields import Nested, String
 from marshmallow_sqlalchemy import auto_field
+from sqlalchemy import select
 from sqlalchemy.orm import load_only
 
-from CTFd.models import Brackets, TeamFieldEntries, TeamFields, Teams, Users
+from CTFd.models import Brackets, TeamFieldEntries, TeamFields, Teams, Users, db
 from CTFd.schemas.base import BaseSchema
 from CTFd.schemas.fields import TeamFieldEntriesSchema
 from CTFd.utils import get_config, string_types
@@ -47,7 +48,9 @@ class TeamSchema(BaseSchema):
             return data
         name = name.strip()
 
-        existing_team = Teams.query.filter_by(name=name).first()
+        existing_team = db.session.scalars(
+            select(Teams).filter_by(name=name).limit(1)
+        ).first()
         current_team = get_current_team()
         # Admins should be able to patch anyone but they cannot cause a collision.
         if is_admin():
@@ -92,7 +95,9 @@ class TeamSchema(BaseSchema):
         if email is None:
             return data
 
-        existing_team = Teams.query.filter_by(email=email).first()
+        existing_team = db.session.scalars(
+            select(Teams).filter_by(email=email).limit(1)
+        ).first()
         if is_admin():
             team_id = data.get("id")
             if team_id:
@@ -168,10 +173,14 @@ class TeamSchema(BaseSchema):
         if is_admin():
             team_id = data.get("id")
             if team_id:
-                target_team = Teams.query.filter_by(id=team_id).first()
+                target_team = db.session.scalars(
+                    select(Teams).filter_by(id=team_id).limit(1)
+                ).first()
             else:
                 target_team = get_current_team()
-            captain = Users.query.filter_by(id=captain_id).first()
+            captain = db.session.scalars(
+                select(Users).filter_by(id=captain_id).limit(1)
+            ).first()
             if captain in target_team.members:
                 return data
             else:
@@ -180,7 +189,9 @@ class TeamSchema(BaseSchema):
             current_team = get_current_team()
             current_user = get_current_user()
             if current_team.captain_id == current_user.id:
-                captain = Users.query.filter_by(id=captain_id).first()
+                captain = db.session.scalars(
+                    select(Users).filter_by(id=captain_id).limit(1)
+                ).first()
                 if captain in current_team.members:
                     return data
                 else:
@@ -202,7 +213,9 @@ class TeamSchema(BaseSchema):
             return data
 
         if is_admin():
-            bracket = Brackets.query.filter_by(id=bracket_id).first()
+            bracket = db.session.scalars(
+                select(Brackets).filter_by(id=bracket_id).limit(1)
+            ).first()
             if bracket is None:
                 raise ValidationError(
                     "Please provide a valid bracket id", field_name="bracket_id"
@@ -218,7 +231,9 @@ class TeamSchema(BaseSchema):
                 current_team.bracket_id == int(bracket_id)
                 or current_team.bracket_id is None
             ):
-                bracket = Brackets.query.filter_by(id=bracket_id, type="teams").first()
+                bracket = db.session.scalars(
+                    select(Brackets).filter_by(id=bracket_id, type="teams").limit(1)
+                ).first()
                 if bracket is None:
                     raise ValidationError(
                         "Please provide a valid bracket id", field_name="bracket_id"
@@ -245,7 +260,9 @@ class TeamSchema(BaseSchema):
         if is_admin():
             team_id = data.get("id")
             if team_id:
-                target_team = Teams.query.filter_by(id=data["id"]).first()
+                target_team = db.session.scalars(
+                    select(Teams).filter_by(id=data["id"]).limit(1)
+                ).first()
             else:
                 target_team = current_team
 
@@ -258,11 +275,13 @@ class TeamSchema(BaseSchema):
                     field_id = f.get("field_id")
 
                     # # Check that we have an existing field for this. May be unnecessary b/c the foriegn key should enforce
-                    field = TeamFields.query.filter_by(id=field_id).first_or_404()
+                    field = db.first_or_404(select(TeamFields).filter_by(id=field_id))
 
                     # Get the existing field entry if one exists
-                    entry = TeamFieldEntries.query.filter_by(
-                        field_id=field.id, team_id=target_team.id
+                    entry = db.session.scalars(
+                        select(TeamFieldEntries)
+                        .filter_by(field_id=field.id, team_id=target_team.id)
+                        .limit(1)
                     ).first()
                     if entry:
                         f["id"] = entry.id
@@ -270,11 +289,11 @@ class TeamSchema(BaseSchema):
 
                 # Extremely dirty hack to prevent deleting previously provided data.
                 # This needs a better soln.
-                entries = (
-                    TeamFieldEntries.query.options(load_only(TeamFieldEntries.id))
+                entries = db.session.scalars(
+                    select(TeamFieldEntries)
+                    .options(load_only(TeamFieldEntries.id))
                     .filter_by(team_id=target_team.id)
-                    .all()
-                )
+                ).all()
                 for entry in entries:
                     if entry.id not in provided_ids:
                         fields.append({"id": entry.id})
@@ -287,11 +306,13 @@ class TeamSchema(BaseSchema):
                 value = f.get("value")
 
                 # # Check that we have an existing field for this. May be unnecessary b/c the foriegn key should enforce
-                field = TeamFields.query.filter_by(id=field_id).first_or_404()
+                field = db.first_or_404(select(TeamFields).filter_by(id=field_id))
 
                 # Get the existing field entry if one exists
-                entry = TeamFieldEntries.query.filter_by(
-                    field_id=field.id, team_id=current_team.id
+                entry = db.session.scalars(
+                    select(TeamFieldEntries)
+                    .filter_by(field_id=field.id, team_id=current_team.id)
+                    .limit(1)
                 ).first()
 
                 if field.required is True:
@@ -314,11 +335,11 @@ class TeamSchema(BaseSchema):
 
             # Extremely dirty hack to prevent deleting previously provided data.
             # This needs a better soln.
-            entries = (
-                TeamFieldEntries.query.options(load_only(TeamFieldEntries.id))
+            entries = db.session.scalars(
+                select(TeamFieldEntries)
+                .options(load_only(TeamFieldEntries.id))
                 .filter_by(team_id=current_team.id)
-                .all()
-            )
+            ).all()
             for entry in entries:
                 if entry.id not in provided_ids:
                     fields.append({"id": entry.id})
@@ -336,7 +357,7 @@ class TeamSchema(BaseSchema):
         """
         # Gather all possible fields
         removed_field_ids = []
-        fields = TeamFields.query.all()
+        fields = db.session.scalars(select(TeamFields)).all()
 
         if isinstance(self.view, string_types) is False or self.view not in self.views:
             # TODO: CTFd 4.0 Passing a list of fields to TeamSchema as the view will be removed

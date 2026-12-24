@@ -1,4 +1,5 @@
 from flask_babel import lazy_gettext as _l
+from sqlalchemy import select
 from wtforms import (
     BooleanField,
     EmailField,
@@ -12,7 +13,7 @@ from wtforms.validators import InputRequired
 
 from CTFd.forms import BaseForm
 from CTFd.forms.fields import SubmitField
-from CTFd.models import Brackets, TeamFieldEntries, TeamFields
+from CTFd.models import Brackets, TeamFieldEntries, TeamFields, db
 from CTFd.utils.countries import SELECT_COUNTRIES_LIST
 from CTFd.utils.user import get_current_team
 
@@ -28,7 +29,7 @@ def build_team_bracket_field(form_cls, value=None):
 
 
 def attach_team_bracket_field(form_cls):
-    brackets = Brackets.query.filter_by(type="teams").all()
+    brackets = db.session.scalars(select(Brackets).filter_by(type="teams")).all()
     if brackets:
         choices = [SelectChoice("", "")] + [
             SelectChoice(bracket.id, f"{bracket.name} - {bracket.description}")
@@ -56,12 +57,14 @@ def build_custom_team_fields(
         field_entries_kwargs = {}
 
     fields = []
-    new_fields = TeamFields.query.filter_by(**fields_kwargs).all()
+    new_fields = db.session.scalars(select(TeamFields).filter_by(**fields_kwargs)).all()
     user_fields = {}
 
     # Only include preexisting values if asked
     if include_entries is True:
-        for f in TeamFieldEntries.query.filter_by(**field_entries_kwargs).all():
+        for f in db.session.scalars(
+            select(TeamFieldEntries).filter_by(**field_entries_kwargs)
+        ).all():
             user_fields[f.field_id] = f.value
 
     for field in new_fields:
@@ -87,7 +90,7 @@ def build_custom_team_fields(
 
 
 def attach_custom_team_fields(form_cls, **kwargs):
-    new_fields = TeamFields.query.filter_by(**kwargs).all()
+    new_fields = db.session.scalars(select(TeamFields).filter_by(**kwargs)).all()
     for field in new_fields:
         validators = []
         if field.required:

@@ -4,8 +4,9 @@ import tempfile
 
 from flask import current_app, render_template, request, send_from_directory, url_for
 from PIL import Image, ImageDraw, ImageFont
+from sqlalchemy import select
 
-from CTFd.models import Solves, Users
+from CTFd.models import Solves, Users, db
 from CTFd.utils import get_config
 from CTFd.utils.config import is_teams_mode
 from CTFd.utils.formatters import safe_html_format
@@ -71,9 +72,13 @@ class SolveSocialShare(object):
     def content(self):
         from CTFd.utils.challenges import get_solve_counts_for_challenges
 
-        user = Users.query.filter_by(id=self.user_id).first()
-        solve = Solves.query.filter_by(
-            account_id=user.account_id, challenge_id=self.challenge_id
+        user = db.session.scalars(
+            select(Users).filter_by(id=self.user_id).limit(1)
+        ).first()
+        solve = db.session.scalars(
+            select(Solves)
+            .filter_by(account_id=user.account_id, challenge_id=self.challenge_id)
+            .limit(1)
         ).first()
         challenge = solve.challenge
 
@@ -147,9 +152,13 @@ class SolveSocialShare(object):
         HEIGHT = 360
         BG_COLOR = "#ffffff"
 
-        user = Users.query.filter_by(id=self.user_id).first()
-        solve = Solves.query.filter_by(
-            account_id=user.account_id, challenge_id=self.challenge_id
+        user = db.session.scalars(
+            select(Users).filter_by(id=self.user_id).limit(1)
+        ).first()
+        solve = db.session.scalars(
+            select(Solves)
+            .filter_by(account_id=user.account_id, challenge_id=self.challenge_id)
+            .limit(1)
         ).first()
         challenge = solve.challenge
 

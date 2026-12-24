@@ -5,6 +5,7 @@ from platform import python_version
 
 import requests
 from flask import current_app as app
+from sqlalchemy import func, select
 
 from CTFd.models import Challenges, Teams, Users, db
 from CTFd.utils import get_app_config, get_config, set_config
@@ -47,10 +48,16 @@ def update_check(force=False):
                 "python_version_raw": sys.hexversion,
                 "python_version": python_version(),
                 "db_driver": db.engine.dialect.name,
-                "challenge_count": Challenges.query.count(),
+                "challenge_count": db.session.scalar(
+                    select(func.count()).select_from(Challenges)
+                ),
                 "user_mode": get_config("user_mode"),
-                "user_count": Users.query.count(),
-                "team_count": Teams.query.count(),
+                "user_count": db.session.scalar(
+                    select(func.count()).select_from(Users)
+                ),
+                "team_count": db.session.scalar(
+                    select(func.count()).select_from(Teams)
+                ),
                 "theme": get_config("ctf_theme"),
                 "upload_provider": get_app_config("UPLOAD_PROVIDER"),
                 "channel": app.CHANNEL,

@@ -1,5 +1,6 @@
 from datetime import datetime
 
+from sqlalchemy import select
 from sqlalchemy.sql import or_
 
 from CTFd.cache import cache
@@ -9,6 +10,7 @@ from CTFd.models import (
     Challenges,
     ModuleAudienceAccess,
     Modules,
+    db,
 )
 
 
@@ -17,13 +19,13 @@ def get_accessible_module_ids_for_account_id(account_id):
     if account_id is None:
         return set()
     q = (
-        Modules.query.with_entities(Modules.id)
+        select(Modules.id)
         .join(ModuleAudienceAccess, ModuleAudienceAccess.module_id == Modules.id)
         .join(Audiences, Audiences.id == ModuleAudienceAccess.audience_id)
         .join(AudienceMembers, AudienceMembers.audience_id == Audiences.id)
-        .filter(AudienceMembers.account_id == account_id)
+        .where(AudienceMembers.account_id == account_id)
     )
-    return {row.id for row in q.all()}
+    return {row.id for row in db.session.execute(q).all()}
 
 
 def get_accessible_module_ids(user):

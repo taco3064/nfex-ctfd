@@ -4,9 +4,10 @@ from urllib.parse import urljoin, urlparse, urlsplit
 
 from flask import request
 from marshmallow import ValidationError, validate
+from sqlalchemy import select
 
 from CTFd.constants.languages import LANGUAGE_NAMES
-from CTFd.models import Users
+from CTFd.models import Users, db
 from CTFd.utils.countries import lookup_country_code
 from CTFd.utils.user import get_current_user, is_admin
 
@@ -73,7 +74,7 @@ def validate_email(email):
 
 
 def unique_email(email, model=Users):
-    obj = model.query.filter_by(email=email).first()
+    obj = db.session.scalars(select(model).filter_by(email=email).limit(1)).first()
     if is_admin():
         if obj:
             raise ValidationError("Email address has already been used")

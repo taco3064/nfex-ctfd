@@ -1,4 +1,6 @@
-from CTFd.models import Partials
+from sqlalchemy import select
+
+from CTFd.models import Partials, db
 from CTFd.plugins.flags import FlagException, get_flag_class
 from CTFd.utils.config import is_teams_mode
 from CTFd.utils.user import get_current_team, get_current_user
@@ -29,8 +31,10 @@ def challenge_attempt_all(submission, challenge, flags):
     from CTFd.plugins.challenges import ChallengeResponse
 
     user = get_current_user()
-    partials = Partials.query.filter_by(
-        account_id=user.account_id, challenge_id=challenge.id
+    partials = db.session.scalars(
+        select(Partials).filter_by(
+            account_id=user.account_id, challenge_id=challenge.id
+        )
     ).all()
     provideds = [partial.provided for partial in partials]
     provideds.append(submission)
@@ -75,8 +79,8 @@ def challenge_attempt_team(submission, challenge, flags):
     if is_teams_mode():
         user = get_current_user()
         team = get_current_team()
-        partials = Partials.query.filter_by(
-            team_id=team.id, challenge_id=challenge.id
+        partials = db.session.scalars(
+            select(Partials).filter_by(team_id=team.id, challenge_id=challenge.id)
         ).all()
 
         submitter_ids = {partial.user_id for partial in partials}

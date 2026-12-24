@@ -4,6 +4,7 @@ import re
 from flask import abort
 from flask import current_app as app
 from flask import redirect, request, session, url_for
+from sqlalchemy import select
 
 from CTFd.cache import cache, clear_user_session
 from CTFd.constants.languages import Languages
@@ -17,7 +18,9 @@ from CTFd.utils.security.signing import hmac
 
 def get_current_user():
     if authed():
-        user = Users.query.filter_by(id=session["id"]).first()
+        user = db.session.scalars(
+            select(Users).filter_by(id=session["id"]).limit(1)
+        ).first()
 
         # Check if the session is still valid
         session_hash = session.get("hash")
@@ -48,7 +51,7 @@ def get_current_user_attrs():
 
 @cache.memoize(timeout=300)
 def get_user_attrs(user_id):
-    user = Users.query.filter_by(id=user_id).first()
+    user = db.session.scalars(select(Users).filter_by(id=user_id).limit(1)).first()
     if user:
         d = {}
         for field in UserAttrs._fields:
@@ -59,7 +62,7 @@ def get_user_attrs(user_id):
 
 @cache.memoize(timeout=300)
 def get_user_place(user_id):
-    user = Users.query.filter_by(id=user_id).first()
+    user = db.session.scalars(select(Users).filter_by(id=user_id).limit(1)).first()
     if user and user.account:
         return user.account.place
     return None
@@ -67,7 +70,7 @@ def get_user_place(user_id):
 
 @cache.memoize(timeout=300)
 def get_user_score(user_id):
-    user = Users.query.filter_by(id=user_id).first()
+    user = db.session.scalars(select(Users).filter_by(id=user_id).limit(1)).first()
     if user and user.account:
         return user.account.score
     return None
@@ -75,7 +78,7 @@ def get_user_score(user_id):
 
 @cache.memoize(timeout=300)
 def get_team_place(team_id):
-    team = Teams.query.filter_by(id=team_id).first()
+    team = db.session.scalars(select(Teams).filter_by(id=team_id).limit(1)).first()
     if team:
         return team.place
     return None
@@ -83,7 +86,7 @@ def get_team_place(team_id):
 
 @cache.memoize(timeout=300)
 def get_team_score(team_id):
-    team = Teams.query.filter_by(id=team_id).first()
+    team = db.session.scalars(select(Teams).filter_by(id=team_id).limit(1)).first()
     if team:
         return team.score
     return None
@@ -93,7 +96,7 @@ def get_team_score(team_id):
 def get_user_schema(user_id, user_type):
     from CTFd.schemas.users import UserSchema
 
-    user = Users.query.filter_by(id=user_id).first()
+    user = db.session.scalars(select(Users).filter_by(id=user_id).limit(1)).first()
     response = UserSchema(view=user_type).dump(user)
     return response
 
@@ -120,7 +123,7 @@ def get_user_public_api(user_id, user_type):
 def get_team_schema(team_id, user_type):
     from CTFd.schemas.teams import TeamSchema
 
-    team = Teams.query.filter_by(id=team_id).first()
+    team = db.session.scalars(select(Teams).filter_by(id=team_id).limit(1)).first()
     schema = TeamSchema(view=user_type)
     response = schema.dump(team)
     return response
@@ -166,7 +169,7 @@ def get_current_team_attrs():
 
 @cache.memoize(timeout=300)
 def get_team_attrs(team_id):
-    team = Teams.query.filter_by(id=team_id).first()
+    team = db.session.scalars(select(Teams).filter_by(id=team_id).limit(1)).first()
     if team:
         d = {}
         for field in TeamAttrs._fields:
@@ -275,12 +278,12 @@ def get_current_user_recent_ips():
 @cache.memoize(timeout=300)
 def get_user_recent_ips(user_id):
     hour_ago = datetime.datetime.utcnow() - datetime.timedelta(hours=1)
-    addrs = (
-        Tracking.query.with_entities(Tracking.ip.distinct())
-        .filter(Tracking.user_id == user_id, Tracking.date >= hour_ago)
-        .all()
-    )
-    return {ip for (ip,) in addrs}
+    addrs = db.session.scalars(
+        select(Tracking.ip.distinct()).where(
+            Tracking.user_id == user_id, Tracking.date >= hour_ago
+        )
+    ).all()
+    return set(addrs)
 
 
 def get_current_user_recent_tracking():
@@ -293,11 +296,11 @@ def get_current_user_recent_tracking():
 @cache.memoize(timeout=300)
 def get_user_recent_tracking(user_id):
     hour_ago = datetime.datetime.utcnow() - datetime.timedelta(hours=1)
-    entries = (
-        Tracking.query.with_entities(Tracking.ip, Tracking.user_agent)
-        .filter(Tracking.user_id == user_id, Tracking.date >= hour_ago)
-        .all()
-    )
+    entries = db.session.execute(
+        select(Tracking.ip, Tracking.user_agent).where(
+            Tracking.user_id == user_id, Tracking.date >= hour_ago
+        )
+    ).all()
     return {(ip, user_agent) for (ip, user_agent) in entries}
 
 
@@ -311,22 +314,20 @@ def get_wrong_submissions_per_minute(account_id, return_objects=False):
     :return:
     """
     one_min_ago = datetime.datetime.utcnow() + datetime.timedelta(minutes=-1)
-    fails = db.session.query(Fails).filter(
+    fails = select(Fails).where(
         Fails.account_id == account_id, Fails.date >= one_min_ago
     )
     if return_objects:
-        return fails.order_by(Fails.id.asc()).all()
+        return db.session.scalars(fails.order_by(Fails.id.asc())).all()
     else:
-        return len(fails.all())
+        return len(db.session.scalars(fails).all())
 
 
 def get_wrong_submissions_per_delta(account_id, challenge_id=None, delta=None):
     if delta is None:
         delta = datetime.timedelta(minutes=-1)
     delta_ago = datetime.datetime.utcnow() + delta
-    fails = db.session.query(Fails).filter(
-        Fails.account_id == account_id, Fails.date >= delta_ago
-    )
+    fails = select(Fails).where(Fails.account_id == account_id, Fails.date >= delta_ago)
     if challenge_id:
-        fails = fails.filter(Fails.challenge_id == challenge_id)
-    return fails.order_by(Fails.id.asc()).all()
+        fails = fails.where(Fails.challenge_id == challenge_id)
+    return db.session.scalars(fails.order_by(Fails.id.asc())).all()

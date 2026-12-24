@@ -2,6 +2,8 @@ import hashlib
 import shutil
 from pathlib import Path
 
+from sqlalchemy import select
+
 from CTFd.models import ChallengeFiles, Files, PageFiles, SolutionFiles, db
 from CTFd.utils import get_app_config
 from CTFd.utils.uploads.uploaders import FilesystemUploader, S3Uploader
@@ -57,7 +59,9 @@ def upload_file(*args, **kwargs):
     model_args["location"] = location
     model_args["sha1sum"] = sha1sum
 
-    existing_file = Files.query.filter_by(location=location).first()
+    existing_file = db.session.scalars(
+        select(Files).filter_by(location=location).limit(1)
+    ).first()
     if existing_file:
         for k, v in model_args.items():
             setattr(existing_file, k, v)
@@ -84,7 +88,7 @@ def hash_file(fp, algo="sha1"):
 
 
 def delete_file(file_id):
-    f = Files.query.filter_by(id=file_id).first_or_404()
+    f = db.first_or_404(select(Files).filter_by(id=file_id))
 
     uploader = get_uploader()
     uploader.delete(filename=f.location)

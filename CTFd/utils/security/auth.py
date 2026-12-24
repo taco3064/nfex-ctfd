@@ -2,6 +2,7 @@ import datetime
 import os
 
 from flask import session
+from sqlalchemy import select
 
 from CTFd.cache import clear_user_session
 from CTFd.exceptions import UserNotFoundException, UserTokenExpiredException
@@ -44,7 +45,9 @@ def generate_preset_admin():
     preset_admin_password = get_app_config("PRESET_ADMIN_PASSWORD")
 
     # We should only promote by email as name may not correctly associate
-    user = Users.query.filter_by(email=preset_admin_email).first()
+    user = db.session.scalars(
+        select(Users).filter_by(email=preset_admin_email).limit(1)
+    ).first()
 
     if user is None:
         # Create the preset admin user
@@ -74,7 +77,9 @@ def generate_user_token(user, expiration=None, description=None):
     temp_token = True
     while temp_token is not None:
         value = "ctfd_" + hexencode(os.urandom(32))
-        temp_token = UserTokens.query.filter_by(value=value).first()
+        temp_token = db.session.scalars(
+            select(UserTokens).filter_by(value=value).limit(1)
+        ).first()
 
     token = UserTokens(
         user_id=user.id, expiration=expiration, description=description, value=value
@@ -90,7 +95,9 @@ def lookup_user_token(token):
         preset_admin = generate_preset_admin()
         if preset_admin:
             return preset_admin
-    token = UserTokens.query.filter_by(value=token).first()
+    token = db.session.scalars(
+        select(UserTokens).filter_by(value=token).limit(1)
+    ).first()
     if token:
         if datetime.datetime.utcnow() >= token.expiration:
             raise UserTokenExpiredException

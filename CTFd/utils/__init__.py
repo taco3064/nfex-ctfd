@@ -4,6 +4,7 @@ from enum import Enum
 import cmarkgfm
 from cmarkgfm.cmark import Options
 from flask import current_app as app
+from sqlalchemy import select
 
 # isort:imports-firstparty
 from CTFd.cache import cache
@@ -83,7 +84,7 @@ def get_config(key, default=None):
 
 
 def set_config(key, value):
-    config = Configs.query.filter_by(key=key).first()
+    config = db.session.scalars(select(Configs).filter_by(key=key).limit(1)).first()
     if config:
         config.value = value
     else:

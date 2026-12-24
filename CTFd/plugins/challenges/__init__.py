@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 
 from flask import Blueprint
+from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 
 from CTFd.exceptions.challenges import (
@@ -197,26 +198,30 @@ class BaseChallenge(object):
         :param challenge:
         :return:
         """
-        Fails.query.filter_by(challenge_id=challenge.id).delete()
-        Solves.query.filter_by(challenge_id=challenge.id).delete()
-        Flags.query.filter_by(challenge_id=challenge.id).delete()
-        files = ChallengeFiles.query.filter_by(challenge_id=challenge.id).all()
+        db.session.execute(delete(Fails).filter_by(challenge_id=challenge.id))
+        db.session.execute(delete(Solves).filter_by(challenge_id=challenge.id))
+        db.session.execute(delete(Flags).filter_by(challenge_id=challenge.id))
+        files = db.session.scalars(
+            select(ChallengeFiles).filter_by(challenge_id=challenge.id)
+        ).all()
         for f in files:
             delete_file(f.id)
-        ChallengeFiles.query.filter_by(challenge_id=challenge.id).delete()
-        Tags.query.filter_by(challenge_id=challenge.id).delete()
-        Hints.query.filter_by(challenge_id=challenge.id).delete()
-        solution = Solutions.query.filter_by(challenge_id=challenge.id).first()
+        db.session.execute(delete(ChallengeFiles).filter_by(challenge_id=challenge.id))
+        db.session.execute(delete(Tags).filter_by(challenge_id=challenge.id))
+        db.session.execute(delete(Hints).filter_by(challenge_id=challenge.id))
+        solution = db.session.scalars(
+            select(Solutions).filter_by(challenge_id=challenge.id).limit(1)
+        ).first()
         if solution:
-            solution_files = SolutionFiles.query.filter_by(
-                solution_id=solution.id
+            solution_files = db.session.scalars(
+                select(SolutionFiles).filter_by(solution_id=solution.id)
             ).all()
             for f in solution_files:
                 delete_file(f.id)
-            SolutionUnlocks.query.filter_by(target=solution.id).delete()
-            Solutions.query.filter_by(id=solution.id).delete()
-        Challenges.query.filter_by(id=challenge.id).delete()
-        cls.challenge_model.query.filter_by(id=challenge.id).delete()
+            db.session.execute(delete(SolutionUnlocks).filter_by(target=solution.id))
+            db.session.execute(delete(Solutions).filter_by(id=solution.id))
+        db.session.execute(delete(Challenges).filter_by(id=challenge.id))
+        db.session.execute(delete(cls.challenge_model).filter_by(id=challenge.id))
         db.session.commit()
 
     @classmethod
@@ -233,7 +238,9 @@ class BaseChallenge(object):
         data = request.form or request.get_json()
         submission = data["submission"].strip()
 
-        flags = Flags.query.filter_by(challenge_id=challenge.id).all()
+        flags = db.session.scalars(
+            select(Flags).filter_by(challenge_id=challenge.id)
+        ).all()
 
         if challenge.logic == "any":
             return challenge_attempt_any(submission, challenge, flags)
