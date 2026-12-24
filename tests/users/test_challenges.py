@@ -287,8 +287,7 @@ def test_challenges_with_max_attempts_one_race():
     try:
         app = create_ctfd(config=RedisConfig)
     except ConnectionError:
-        print("Failed to connect to redis. Skipping test.")
-        return
+        pytest.skip("Redis is not reachable")
 
     if app.config["SQLALCHEMY_DATABASE_URI"].startswith("sqlite"):
         destroy_ctfd(app)
