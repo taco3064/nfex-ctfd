@@ -90,6 +90,7 @@ def test_setup_stores_the_defaults():
             "team_size": None,
             "start": None,
             "end": None,
+            "theme_header": None,
         },
     )
 
@@ -111,6 +112,8 @@ def test_setup_stores_chosen_values():
             "team_size": "4",
             "start": "1700000000",
             "end": "1800000000",
+            # The page's colour picker writes into this hidden field
+            "theme_color": "#ff0000",
         },
         {
             **chosen,
@@ -119,6 +122,13 @@ def test_setup_stores_chosen_values():
             "team_size": 4,
             "start": 1700000000,
             "end": 1800000000,
+            "theme_header": (
+                '<style id="theme-color">\n'
+                ":root {--theme-color: #ff0000;}\n"
+                ".navbar{background-color: var(--theme-color) !important;}\n"
+                ".jumbotron{background-color: var(--theme-color) !important;}\n"
+                "</style>\n"
+            ),
         },
     )
 
@@ -195,23 +205,30 @@ def test_settings_store_the_profile_and_create_tokens():
         app.db.session.add(user)
         app.db.session.commit()
         user_id = user.id
+        gen_bracket(app.db, type="users")
+        bracket_id = Brackets.query.one().id
 
         profile = {
             "name": "renamed",
+            "email": "renamed@examplectf.com",
             "affiliation": "Somewhere",
             "website": "https://example.com",
             "country": "TW",
             "language": "de",
         }
+        # The page asks for the current password to change the email or password
+        passwords = {"password": "new password", "confirm": "password"}
         with login_as_user(app) as client:
             form = load_form(client, "/settings", "confirm")
             custom = {f"fields[{text_id}]", f"fields[{box_id}]"}
-            assert {*profile, *custom} <= set(named(form))
+            assert {*profile, *passwords, *custom, "bracket_id"} <= set(named(form))
             # The page's script sends the changed values as JSON
             r = client.patch(
                 "/api/v1/users/me",
                 json={
                     **profile,
+                    **passwords,
+                    "bracket_id": str(bracket_id),
                     "fields": [
                         {"field_id": text_id, "value": "typed text"},
                         {"field_id": box_id, "value": True},
@@ -222,6 +239,8 @@ def test_settings_store_the_profile_and_create_tokens():
 
             user = Users.query.filter_by(id=user_id).first()
             assert {key: getattr(user, key) for key in profile} == profile
+            assert verify_password("new password", user.password)
+            assert user.bracket_id == bracket_id
             entries = UserFieldEntries.query.filter_by(user_id=user_id).all()
             assert {e.field_id: e.value for e in entries} == {
                 text_id: "typed text",
@@ -230,6 +249,7 @@ def test_settings_store_the_profile_and_create_tokens():
 
             values = submitted(load_form(client, "/settings", "confirm"))
             assert {key: values[key] for key in profile} == profile
+            assert values["bracket_id"] == str(bracket_id)
             assert values[f"fields[{text_id}]"] == "typed text"
             assert values[f"fields[{box_id}]"] == "y"
 
@@ -325,8 +345,18 @@ CONFIG_FORMS = [
             "mail_password": "mail password",
             "mail_ssl": True,
             "mail_tls": True,
+            "mailgun_base_url": "https://mailgun.example.com/v3/mg",
+            "mailgun_api_key": "mailgun key",
+            "successful_registration_email_subject": "Welcome",
+            "successful_registration_email_body": "Welcome to {ctf_name}",
             "verification_email_subject": "Verify",
+            "verification_email_body": "Verify it at {url}",
+            "user_creation_email_subject": "Your account",
+            "user_creation_email_body": "Sign in as {name} with {password}",
+            "password_reset_subject": "Reset",
             "password_reset_body": "Reset it at {url}",
+            "password_change_alert_subject": "Password changed",
+            "password_change_alert_body": "The password for {ctf_name} changed",
         },
     ),
 ]
