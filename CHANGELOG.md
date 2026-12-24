@@ -2,7 +2,11 @@
 
 **Plugins**
 
-- `six` is no longer a direct dependency of CTFd. It is still installed through other packages for now, but a plugin that imports it must list it in the plugin's own `requirements.txt`, which the container image installs
+- CTFd now runs on Python 3.14. See what's new in Python [3.12](https://docs.python.org/3/whatsnew/3.12.html), [3.13](https://docs.python.org/3/whatsnew/3.13.html) and [3.14](https://docs.python.org/3/whatsnew/3.14.html)
+- `distutils` is gone from Python. A plugin that uses it needs its own code or a maintained package instead
+- `setuptools` is no longer installed. A plugin that imports it must list it in the plugin's own `requirements.txt`
+- A plugin's dependencies with compiled parts need a release for Python 3.14
+- `six` is no longer installed. A plugin that imports it must list it in the plugin's own `requirements.txt`, which the container image installs
 - Flask-Babel is now 4.0.0. Plugins that only import `gettext`, `ngettext` or `lazy_gettext` need no change
 - A plugin that sets up its own `Babel` must pass `locale_selector` and `timezone_selector` to `Babel(app, ...)` or `init_app(app, ...)`, along with any `default_*` arguments. The `localeselector` and `timezoneselector` decorators are gone, and setting `locale_selector_func` or `timezone_selector_func` is silently ignored
 - `app.babel_instance` is gone. `app.extensions["babel"]` now holds the configuration, and the `Babel` object is `app.extensions["babel"].instance`
@@ -91,6 +95,8 @@ bcrypt is now 5.1.0. Passwords of CTFd accounts and teams are not affected, and 
 
 **Deployment**
 
+- The container image now uses Python 3.14. An installation without the image needs Python 3.14 and a new virtual environment
+- HTTPS connections now refuse certificates that do not follow the current standard (RFC 5280). This can affect servers with a private certificate authority, whose certificate must then be reissued
 - `SERVER_NAME` no longer refuses requests for other hosts. Set `TRUSTED_HOSTS` for that
 - A text field in a multipart form may be at most 500,000 bytes; larger ones answer 413. Uploaded files are not affected
 - An API request with a body that is not marked as JSON answers 415 instead of 400
