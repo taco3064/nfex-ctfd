@@ -5,7 +5,7 @@ from pathlib import Path
 from alembic.migration import MigrationContext
 from flask import current_app as app
 from flask_migrate import Migrate, stamp
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 from sqlalchemy.engine.url import make_url
 from sqlalchemy_utils import create_database as create_database_util
 from sqlalchemy_utils import database_exists as database_exists_util
@@ -31,10 +31,27 @@ def create_database():
     return url
 
 
-def drop_database():
-    url = make_url(app.config["SQLALCHEMY_DATABASE_URI"])
+def drop_database(url=None):
+    url = make_url(url or app.config["SQLALCHEMY_DATABASE_URI"])
     if url.drivername == "postgres":
         url = url.set(drivername="postgresql")
+
+    # PostgreSQL refuses to drop a database that still has sessions, such as the
+    # web server's during an import. SQLAlchemy-Utils no longer ends them itself.
+    if url.drivername.startswith("postgresql"):
+        engine = create_engine(
+            url.set(database="postgres"), isolation_level="AUTOCOMMIT"
+        )
+        with engine.connect() as conn:
+            conn.execute(
+                text(
+                    "SELECT pg_terminate_backend(pid) FROM pg_stat_activity "
+                    "WHERE datname = :database AND pid <> pg_backend_pid()"
+                ),
+                {"database": url.database},
+            )
+        engine.dispose()
+
     drop_database_util(url)
 
 
