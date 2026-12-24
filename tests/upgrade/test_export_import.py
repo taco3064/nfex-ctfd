@@ -16,15 +16,25 @@ from CTFd.plugins.dynamic_challenges import DynamicChallenge
 from CTFd.utils.exports import export_ctf, import_ctf
 from CTFd.utils.uploads import upload_file
 from tests.helpers import (
+    gen_audience,
+    gen_audience_member,
     gen_bracket,
     gen_challenge,
+    gen_comment,
     gen_field,
     gen_flag,
     gen_hint,
     gen_module,
+    gen_module_audience_access,
+    gen_notification,
     gen_page,
+    gen_rating,
+    gen_solution,
     gen_tag,
     gen_team,
+    gen_topic,
+    gen_tracking,
+    gen_unlock,
     setup_ctfd,
 )
 from tests.upgrade.helpers import (
@@ -39,6 +49,7 @@ from tests.upgrade.helpers import (
     empty_install,
     load_fixture,
     open_app,
+    reflect,
     scratch_dir,
     table_rows,
 )
@@ -151,6 +162,57 @@ def populate(app):
     )
 
 
+def sample_value(column):
+    """A value of the column's type. 1 is also an id that every table has."""
+    for kind, value in (
+        (sa.DateTime, WHOLE_SECOND),
+        (sa.JSON, {"note": "invented"}),
+        (sa.Boolean, True),
+        (sa.Integer, 1),
+        (sa.String, "fixture"),
+    ):
+        if isinstance(column.type, kind):
+            return value
+    raise AssertionError(f"no sample value for {column}")
+
+
+def fill_every_table(app):
+    """
+    Give every table a row and every column a value, because a comparison cannot
+    notice the loss of something that was never there
+    """
+    db = app.db
+    with app.app_context():
+        audience = gen_audience(db)
+        gen_audience_member(db, audience.id, user_id=1)
+        gen_module_audience_access(db, module_id=1, audience_id=audience.id)
+        gen_comment(db, author_id=1, challenge_id=1)
+        gen_notification(db)
+        gen_rating(db, user_id=1, challenge_id=1)
+        gen_solution(db, challenge_id=1)
+        gen_topic(db, challenge_id=1)
+        gen_tracking(db, user_id=1)
+        gen_unlock(db, user_id=1, target=1)
+        db.session.remove()
+
+        with db.engine.begin() as conn:
+            for name in TABLES:
+                if name == "alembic_version":
+                    continue
+                table = reflect(conn, name)
+                rows = list(conn.execute(table.select()).mappings())
+                values = {
+                    column.name: sample_value(column)
+                    for column in table.columns
+                    if all(row[column.name] is None for row in rows)
+                }
+                if values:
+                    first = min(row["id"] for row in rows)
+                    conn.execute(
+                        table.update().where(table.columns.id == first).values(**values)
+                    )
+
+
 def read_table(export, name):
     data = export.read(f"db/{name}.json")
     if not data:
@@ -198,9 +260,6 @@ def assert_export(export, source):
     for name in TABLES:
         expected = [as_exported(row) for row in source[name]]
         assert by_id(tables[name]) == by_id(expected), name
-    # An empty table is an empty file
-    assert export.read("db/unlocks.json") == b""
-
     users = {row["name"]: row for row in tables["users"]}
     player = users["Zoë Ångström"]
     assert player["created"] == "2020-01-02T03:04:05.123456"
@@ -258,7 +317,12 @@ def test_export_holds_every_table_and_upload():
     with set_up_app() as app:
         with app.app_context():
             populate(app)
+        fill_every_table(app)
         source = source_rows(app)
+        for name, rows in source.items():
+            assert rows, f"{name} has no row to lose"
+            for column in rows[0]:
+                assert any(row[column] is not None for row in rows), (name, column)
         with app.app_context():
             backup = export_ctf()
         with zipfile.ZipFile(backup) as export:
