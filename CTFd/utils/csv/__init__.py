@@ -536,7 +536,7 @@ def load_challenges_csv(dict_reader):
                 else:
                     raise TypeError("Processing flags as strings instead of JSON")
 
-            except (json.JSONDecodeError, TypeError):
+            except json.JSONDecodeError, TypeError:
                 string_flags = [flag.strip() for flag in flags.split(",")]
                 for flag in string_flags:
                     f = Flags(
@@ -576,7 +576,7 @@ def load_challenges_csv(dict_reader):
                         db.session.commit()
                 else:
                     raise TypeError("Processing hints as strings instead of JSON")
-            except (json.JSONDecodeError, TypeError):
+            except json.JSONDecodeError, TypeError:
                 string_hints = [hint.strip() for hint in hints.split(",")]
                 for hint in string_hints:
                     h = Hints(

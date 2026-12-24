@@ -15,7 +15,7 @@ def lookup_ip_address(addr):
         # addresses, so the text is parsed first
         response = IP_ADDR_LOOKUP.get(ip_address(addr))
         return response["country"]["iso_code"]
-    except (KeyError, ValueError, TypeError, maxminddb.InvalidDatabaseError):
+    except KeyError, ValueError, TypeError, maxminddb.InvalidDatabaseError:
         return None
 
 
@@ -23,5 +23,5 @@ def lookup_ip_address_city(addr):
     try:
         response = IP_ADDR_LOOKUP.get(ip_address(addr))
         return response["city"]["names"]["en"]
-    except (KeyError, ValueError, TypeError, maxminddb.InvalidDatabaseError):
+    except KeyError, ValueError, TypeError, maxminddb.InvalidDatabaseError:
         return None
