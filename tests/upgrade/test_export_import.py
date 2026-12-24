@@ -162,12 +162,42 @@ def read_table(export, name):
     return content["results"]
 
 
-def assert_export(export):
+def source_rows(app):
+    """Every row the database holds, to compare an export with"""
+    rows = {
+        name: list(table_rows(app, name).values())
+        for name in TABLES
+        if name != "alembic_version"
+    }
+    with app.app_context():
+        with app.db.engine.connect() as conn:
+            query = sa.text("SELECT version_num FROM alembic_version")
+            rows["alembic_version"] = [dict(r) for r in conn.execute(query).mappings()]
+    return rows
+
+
+def as_exported(row):
+    """An export writes times as ISO 8601 text"""
+    return {
+        key: value.isoformat() if isinstance(value, datetime.datetime) else value
+        for key, value in row.items()
+    }
+
+
+def by_id(rows):
+    return sorted(rows, key=lambda row: row.get("id", 0))
+
+
+def assert_export(export, source):
     assert sorted(export.namelist()) == sorted(
         [f"db/{name}.json" for name in TABLES] + ["uploads/0123456789abcdef/notes.txt"]
     )
     assert export.read("uploads/0123456789abcdef/notes.txt") == UPLOAD
     tables = {name: read_table(export, name) for name in TABLES}
+    # Every column of every row. Booleans written as 1 and 0 equal True and False.
+    for name in TABLES:
+        expected = [as_exported(row) for row in source[name]]
+        assert by_id(tables[name]) == by_id(expected), name
     # An empty table is an empty file
     assert export.read("db/unlocks.json") == b""
 
@@ -228,9 +258,11 @@ def test_export_holds_every_table_and_upload():
     with set_up_app() as app:
         with app.app_context():
             populate(app)
+        source = source_rows(app)
+        with app.app_context():
             backup = export_ctf()
         with zipfile.ZipFile(backup) as export:
-            assert_export(export)
+            assert_export(export, source)
 
 
 def assert_next_id_is_unused(app):
