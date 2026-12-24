@@ -3,6 +3,11 @@
 **Plugins**
 
 - `six` is no longer a direct dependency of CTFd. It is still installed through other packages for now, but a plugin that imports it must list it in the plugin's own `requirements.txt`, which the container image installs
+- Flask-Babel is now 4.0.0. Plugins that only import `gettext`, `ngettext` or `lazy_gettext` need no change
+- A plugin that sets up its own `Babel` must pass `locale_selector` and `timezone_selector` to `Babel(app, ...)` or `init_app(app, ...)`, along with any `default_*` arguments. The `localeselector` and `timezoneselector` decorators are gone, and setting `locale_selector_func` or `timezone_selector_func` is silently ignored
+- `app.babel_instance` is gone. `app.extensions["babel"]` now holds the configuration, and the `Babel` object is `app.extensions["babel"].instance`
+- `BABEL_*` settings changed in a plugin's `load()` are ignored. To add a translation directory, append its absolute path to `app.extensions["babel"].translation_directories`
+- The chosen language is now kept on Flask's `g`. Plugin tests that make several requests inside one open `app.app_context()` keep the language of the first one, so make those requests outside it
 
 **Miscellaneous**
 
