@@ -36,7 +36,7 @@ dependencies = [
     "tenacity==9.1.4",
     "nh3==0.3.7",
     "freezegun==1.5.5",
-    "Flask-Babel==2.0.0",
+    "Flask-Babel==4.0.0",
     "Pillow==13.0.0",
     "cffi==2.1.1",
     "urllib3==2.8.0",
