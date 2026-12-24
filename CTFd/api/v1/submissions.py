@@ -3,6 +3,7 @@ from typing import List
 from flask import request
 from flask_restx import Namespace, Resource
 from marshmallow import ValidationError
+from sqlalchemy import select
 
 from CTFd.api.v1.helpers.request import validate_args
 from CTFd.api.v1.helpers.schemas import sqlalchemy_to_pydantic
@@ -89,10 +90,10 @@ class SubmissionsList(Resource):
         args = query_args
         schema = SubmissionSchema(many=True)
 
-        submissions = (
-            Submissions.query.filter_by(**args)
-            .filter(*filters)
-            .paginate(max_per_page=100, error_out=False)
+        submissions = db.paginate(
+            select(Submissions).filter_by(**args).where(*filters),
+            max_per_page=100,
+            error_out=False,
         )
 
         response = schema.dump(submissions.items)
@@ -162,7 +163,7 @@ class Submission(Resource):
         },
     )
     def get(self, submission_id):
-        submission = Submissions.query.filter_by(id=submission_id).first_or_404()
+        submission = db.first_or_404(select(Submissions).filter_by(id=submission_id))
         schema = SubmissionSchema()
         response = schema.dump(submission)
 
@@ -180,16 +181,20 @@ class Submission(Resource):
         },
     )
     def patch(self, submission_id):
-        submission = Submissions.query.filter_by(id=submission_id).first_or_404()
+        submission = db.first_or_404(select(Submissions).filter_by(id=submission_id))
 
         req = request.get_json()
         submission_type = req.get("type")
 
         if submission_type == "correct":
-            existing_solve = Solves.query.filter_by(
-                challenge_id=submission.challenge_id,
-                user_id=submission.user_id,
-                team_id=submission.team_id if submission.team_id else None,
+            existing_solve = db.session.scalars(
+                select(Solves)
+                .filter_by(
+                    challenge_id=submission.challenge_id,
+                    user_id=submission.user_id,
+                    team_id=submission.team_id if submission.team_id else None,
+                )
+                .limit(1)
             ).first()
 
             # If a solve for this user / team pair exists, don't create a new solve
@@ -219,7 +224,9 @@ class Submission(Resource):
 
         elif submission_type == "incorrect":
             submission_id = submission.id
-            existing_solve = Solves.query.filter_by(id=submission_id).first()
+            existing_solve = db.session.scalars(
+                select(Solves).filter_by(id=submission_id).limit(1)
+            ).first()
 
             if existing_solve:
                 db.session.delete(existing_solve)
@@ -231,7 +238,9 @@ class Submission(Resource):
                 clear_standings()
                 clear_challenges()
 
-            submission = Fails.query.filter_by(id=submission_id).first()
+            submission = db.session.scalars(
+                select(Fails).filter_by(id=submission_id).limit(1)
+            ).first()
 
         schema = SubmissionSchema()
         response = schema.dump(submission)
@@ -250,7 +259,7 @@ class Submission(Resource):
         },
     )
     def delete(self, submission_id):
-        submission = Submissions.query.filter_by(id=submission_id).first_or_404()
+        submission = db.first_or_404(select(Submissions).filter_by(id=submission_id))
         account_id = submission.account_id
         challenge_id = submission.challenge_id
         db.session.delete(submission)

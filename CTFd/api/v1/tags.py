@@ -3,6 +3,7 @@ from typing import List
 from flask import request
 from flask_restx import Namespace, Resource
 from marshmallow import ValidationError
+from sqlalchemy import select
 
 from CTFd.api.v1.helpers.request import validate_args
 from CTFd.api.v1.helpers.schemas import sqlalchemy_to_pydantic
@@ -66,7 +67,9 @@ class TagList(Resource):
         field = str(query_args.pop("field", None))
         filters = build_model_filters(model=Tags, query=q, field=field)
 
-        tags = Tags.query.filter_by(**query_args).filter(*filters).all()
+        tags = db.session.scalars(
+            select(Tags).filter_by(**query_args).where(*filters)
+        ).all()
         schema = TagSchema(many=True)
         response = schema.dump(tags)
 
@@ -117,7 +120,7 @@ class Tag(Resource):
         },
     )
     def get(self, tag_id):
-        tag = Tags.query.filter_by(id=tag_id).first_or_404()
+        tag = db.first_or_404(select(Tags).filter_by(id=tag_id))
 
         response = TagSchema().dump(tag)
 
@@ -135,7 +138,7 @@ class Tag(Resource):
         },
     )
     def patch(self, tag_id):
-        tag = Tags.query.filter_by(id=tag_id).first_or_404()
+        tag = db.first_or_404(select(Tags).filter_by(id=tag_id))
         schema = TagSchema()
         req = request.get_json()
 
@@ -159,7 +162,7 @@ class Tag(Resource):
         responses={200: ("Success", "APISimpleSuccessResponse")},
     )
     def delete(self, tag_id):
-        tag = Tags.query.filter_by(id=tag_id).first_or_404()
+        tag = db.first_or_404(select(Tags).filter_by(id=tag_id))
         db.session.delete(tag)
         db.session.commit()
         db.session.close()

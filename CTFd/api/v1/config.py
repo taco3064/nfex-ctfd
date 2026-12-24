@@ -3,6 +3,7 @@ from typing import List
 from flask import request
 from flask_restx import Namespace, Resource
 from marshmallow import ValidationError
+from sqlalchemy import select
 
 from CTFd.api.v1.helpers.request import validate_args
 from CTFd.api.v1.helpers.schemas import sqlalchemy_to_pydantic
@@ -65,7 +66,9 @@ class ConfigList(Resource):
         field = str(query_args.pop("field", None))
         filters = build_model_filters(model=Configs, query=q, field=field)
 
-        configs = Configs.query.filter_by(**query_args).filter(*filters).all()
+        configs = db.session.scalars(
+            select(Configs).filter_by(**query_args).where(*filters)
+        ).all()
         schema = ConfigSchema(many=True)
         response = schema.dump(configs)
 
@@ -139,7 +142,7 @@ class Config(Resource):
         },
     )
     def get(self, config_key):
-        config = Configs.query.filter_by(key=config_key).first_or_404()
+        config = db.first_or_404(select(Configs).filter_by(key=config_key))
         schema = ConfigSchema()
         response = schema.dump(config)
         return {"success": True, "data": response}
@@ -156,7 +159,9 @@ class Config(Resource):
         },
     )
     def patch(self, config_key):
-        config = Configs.query.filter_by(key=config_key).first()
+        config = db.session.scalars(
+            select(Configs).filter_by(key=config_key).limit(1)
+        ).first()
         data = request.get_json()
         if config:
             schema = ConfigSchema(instance=config, partial=True)
@@ -187,7 +192,7 @@ class Config(Resource):
         responses={200: ("Success", "APISimpleSuccessResponse")},
     )
     def delete(self, config_key):
-        config = Configs.query.filter_by(key=config_key).first_or_404()
+        config = db.first_or_404(select(Configs).filter_by(key=config_key))
 
         db.session.delete(config)
         db.session.commit()
@@ -216,7 +221,9 @@ class FieldList(Resource):
         field = str(query_args.pop("field", None))
         filters = build_model_filters(model=Fields, query=q, field=field)
 
-        fields = Fields.query.filter_by(**query_args).filter(*filters).all()
+        fields = db.session.scalars(
+            select(Fields).filter_by(**query_args).where(*filters)
+        ).all()
         schema = FieldSchema(many=True)
 
         response = schema.dump(fields)
@@ -245,7 +252,7 @@ class FieldList(Resource):
 class Field(Resource):
     @admins_only
     def get(self, field_id):
-        field = Fields.query.filter_by(id=field_id).first_or_404()
+        field = db.first_or_404(select(Fields).filter_by(id=field_id))
         schema = FieldSchema()
 
         response = schema.dump(field)
@@ -254,7 +261,7 @@ class Field(Resource):
 
     @admins_only
     def patch(self, field_id):
-        field = Fields.query.filter_by(id=field_id).first_or_404()
+        field = db.first_or_404(select(Fields).filter_by(id=field_id))
         schema = FieldSchema()
 
         req = request.get_json()
@@ -273,7 +280,7 @@ class Field(Resource):
 
     @admins_only
     def delete(self, field_id):
-        field = Fields.query.filter_by(id=field_id).first_or_404()
+        field = db.first_or_404(select(Fields).filter_by(id=field_id))
         db.session.delete(field)
         db.session.commit()
         db.session.close()

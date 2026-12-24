@@ -3,6 +3,7 @@ from typing import List
 from flask import abort, request
 from flask_restx import Namespace, Resource
 from marshmallow import ValidationError
+from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 
 from CTFd.api.v1.helpers.request import validate_args
@@ -86,7 +87,9 @@ class SolutionList(Resource):
         args = query_args
         schema = SolutionSchema(many=True)
 
-        solutions = Solutions.query.filter_by(**args).filter(*filters).all()
+        solutions = db.session.scalars(
+            select(Solutions).filter_by(**args).where(*filters)
+        ).all()
 
         response = schema.dump(solutions)
 
@@ -160,7 +163,7 @@ class Solution(Resource):
         },
     )
     def get(self, solution_id):
-        solution = Solutions.query.filter_by(id=solution_id).first_or_404()
+        solution = db.first_or_404(select(Solutions).filter_by(id=solution_id))
 
         user = get_current_user()
 
@@ -186,8 +189,10 @@ class Solution(Resource):
                 abort(404)
 
             view = "locked"
-            unlocked = SolutionUnlocks.query.filter_by(
-                account_id=user.account_id, target=solution.id
+            unlocked = db.session.scalars(
+                select(SolutionUnlocks)
+                .filter_by(account_id=user.account_id, target=solution.id)
+                .limit(1)
             ).first()
             if unlocked:
                 view = "unlocked"
@@ -209,7 +214,7 @@ class Solution(Resource):
         },
     )
     def patch(self, solution_id):
-        solution = Solutions.query.filter_by(id=solution_id).first_or_404()
+        solution = db.first_or_404(select(Solutions).filter_by(id=solution_id))
 
         req = request.get_json()
         schema = SolutionSchema(partial=True)
@@ -238,17 +243,19 @@ class Solution(Resource):
         },
     )
     def delete(self, solution_id):
-        solution = Solutions.query.filter_by(id=solution_id).first_or_404()
+        solution = db.first_or_404(select(Solutions).filter_by(id=solution_id))
 
         # SolutionFiles do not cascade on delete, so they have to be removed
         # from both storage and the database before deleting the solution to
         # avoid a foreign key violation.
-        files = SolutionFiles.query.filter_by(solution_id=solution.id).all()
+        files = db.session.scalars(
+            select(SolutionFiles).filter_by(solution_id=solution.id)
+        ).all()
         for f in files:
             delete_file(f.id)
 
         # Remove any unlocks targeting this solution
-        SolutionUnlocks.query.filter_by(target=solution.id).delete()
+        db.session.execute(delete(SolutionUnlocks).filter_by(target=solution.id))
 
         db.session.delete(solution)
         db.session.commit()

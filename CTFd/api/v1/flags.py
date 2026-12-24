@@ -3,6 +3,7 @@ from typing import List
 from flask import request
 from flask_restx import Namespace, Resource
 from marshmallow import ValidationError
+from sqlalchemy import select
 
 from CTFd.api.v1.helpers.request import validate_args
 from CTFd.api.v1.helpers.schemas import sqlalchemy_to_pydantic
@@ -70,7 +71,9 @@ class FlagList(Resource):
         field = str(query_args.pop("field", None))
         filters = build_model_filters(model=Flags, query=q, field=field)
 
-        flags = Flags.query.filter_by(**query_args).filter(*filters).all()
+        flags = db.session.scalars(
+            select(Flags).filter_by(**query_args).where(*filters)
+        ).all()
         schema = FlagSchema(many=True)
         response = schema.dump(flags)
 
@@ -146,7 +149,7 @@ class Flag(Resource):
         },
     )
     def get(self, flag_id):
-        flag = Flags.query.filter_by(id=flag_id).first_or_404()
+        flag = db.first_or_404(select(Flags).filter_by(id=flag_id))
         schema = FlagSchema()
         response = schema.dump(flag)
 
@@ -160,7 +163,7 @@ class Flag(Resource):
         responses={200: ("Success", "APISimpleSuccessResponse")},
     )
     def delete(self, flag_id):
-        flag = Flags.query.filter_by(id=flag_id).first_or_404()
+        flag = db.first_or_404(select(Flags).filter_by(id=flag_id))
 
         db.session.delete(flag)
         db.session.commit()
@@ -180,7 +183,7 @@ class Flag(Resource):
         },
     )
     def patch(self, flag_id):
-        flag = Flags.query.filter_by(id=flag_id).first_or_404()
+        flag = db.first_or_404(select(Flags).filter_by(id=flag_id))
         schema = FlagSchema()
         req = request.get_json()
 

@@ -3,6 +3,7 @@ from typing import List
 
 from flask import request, session
 from flask_restx import Namespace, Resource
+from sqlalchemy import select
 
 from CTFd.api.v1.helpers.schemas import sqlalchemy_to_pydantic
 from CTFd.api.v1.schemas import APIDetailedSuccessResponse, APIListSuccessResponse
@@ -60,7 +61,7 @@ class TokenList(Resource):
     )
     def get(self):
         user = get_current_user()
-        tokens = Tokens.query.filter_by(user_id=user.id)
+        tokens = db.session.scalars(select(Tokens).filter_by(user_id=user.id)).all()
         response = TokenSchema(view=["id", "type", "expiration"], many=True).dump(
             tokens
         )
@@ -115,11 +116,11 @@ class TokenDetail(Resource):
     )
     def get(self, token_id):
         if is_admin():
-            token = Tokens.query.filter_by(id=token_id).first_or_404()
+            token = db.first_or_404(select(Tokens).filter_by(id=token_id))
         else:
-            token = Tokens.query.filter_by(
-                id=token_id, user_id=session["id"]
-            ).first_or_404()
+            token = db.first_or_404(
+                select(Tokens).filter_by(id=token_id, user_id=session["id"])
+            )
 
         user_type = get_current_user_type(fallback="user")
         schema = TokenSchema(view=user_type)
@@ -135,10 +136,12 @@ class TokenDetail(Resource):
     )
     def delete(self, token_id):
         if is_admin():
-            token = Tokens.query.filter_by(id=token_id).first_or_404()
+            token = db.first_or_404(select(Tokens).filter_by(id=token_id))
         else:
             user = get_current_user()
-            token = Tokens.query.filter_by(id=token_id, user_id=user.id).first_or_404()
+            token = db.first_or_404(
+                select(Tokens).filter_by(id=token_id, user_id=user.id)
+            )
         db.session.delete(token)
         db.session.commit()
         db.session.close()

@@ -2,6 +2,7 @@ from typing import List
 
 from flask import request, session
 from flask_restx import Namespace, Resource
+from sqlalchemy import select
 
 from CTFd.api.v1.helpers.request import validate_args
 from CTFd.api.v1.helpers.schemas import sqlalchemy_to_pydantic
@@ -87,11 +88,13 @@ class CommentList(Resource):
         CommentModel = get_comment_model(data=query_args)
         filters = build_model_filters(model=CommentModel, query=q, field=field)
 
-        comments = (
-            CommentModel.query.filter_by(**query_args)
-            .filter(*filters)
-            .order_by(CommentModel.id.desc())
-            .paginate(max_per_page=100, error_out=False)
+        comments = db.paginate(
+            select(CommentModel)
+            .filter_by(**query_args)
+            .where(*filters)
+            .order_by(CommentModel.id.desc()),
+            max_per_page=100,
+            error_out=False,
         )
         schema = CommentSchema(many=True)
         response = schema.dump(comments.items)
@@ -148,7 +151,7 @@ class Comment(Resource):
         responses={200: ("Success", "APISimpleSuccessResponse")},
     )
     def delete(self, comment_id):
-        comment = Comments.query.filter_by(id=comment_id).first_or_404()
+        comment = db.first_or_404(select(Comments).filter_by(id=comment_id))
         db.session.delete(comment)
         db.session.commit()
         db.session.close()

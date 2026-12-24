@@ -3,6 +3,7 @@ from typing import List
 from flask import request
 from flask_restx import Namespace, Resource
 from marshmallow import ValidationError
+from sqlalchemy import select
 
 from CTFd.api.v1.helpers.request import validate_args
 from CTFd.api.v1.helpers.schemas import sqlalchemy_to_pydantic
@@ -79,7 +80,9 @@ class AwardList(Resource):
         field = str(query_args.pop("field", None))
         filters = build_model_filters(model=Awards, query=q, field=field)
 
-        awards = Awards.query.filter_by(**query_args).filter(*filters).all()
+        awards = db.session.scalars(
+            select(Awards).filter_by(**query_args).where(*filters)
+        ).all()
         schema = AwardSchema(many=True)
         response = schema.dump(awards)
 
@@ -103,7 +106,7 @@ class AwardList(Resource):
         if is_teams_mode():
             team_id = req.get("team_id")
             if team_id is None:
-                user = Users.query.filter_by(id=req["user_id"]).first_or_404()
+                user = db.first_or_404(select(Users).filter_by(id=req["user_id"]))
                 if user.team_id is None:
                     return (
                         {
@@ -152,7 +155,7 @@ class Award(Resource):
         },
     )
     def get(self, award_id):
-        award = Awards.query.filter_by(id=award_id).first_or_404()
+        award = db.first_or_404(select(Awards).filter_by(id=award_id))
         response = AwardSchema().dump(award)
 
         return {"success": True, "data": response}
@@ -163,7 +166,7 @@ class Award(Resource):
         responses={200: ("Success", "APISimpleSuccessResponse")},
     )
     def delete(self, award_id):
-        award = Awards.query.filter_by(id=award_id).first_or_404()
+        award = db.first_or_404(select(Awards).filter_by(id=award_id))
         db.session.delete(award)
         db.session.commit()
         db.session.close()

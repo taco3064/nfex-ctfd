@@ -3,6 +3,7 @@ from typing import List
 from flask import abort, request, session
 from flask_restx import Namespace, Resource
 from marshmallow import ValidationError
+from sqlalchemy import delete, select
 
 from CTFd.api.v1.helpers.request import validate_args
 from CTFd.api.v1.helpers.schemas import sqlalchemy_to_pydantic
@@ -117,16 +118,20 @@ class UserList(Resource):
         filters = build_model_filters(model=Users, query=q, field=field)
 
         if is_admin() and request.args.get("view") == "admin":
-            users = (
-                Users.query.filter_by(**query_args)
-                .filter(*filters)
-                .paginate(per_page=50, max_per_page=100, error_out=False)
+            users = db.paginate(
+                select(Users).filter_by(**query_args).where(*filters),
+                per_page=50,
+                max_per_page=100,
+                error_out=False,
             )
         else:
-            users = (
-                Users.query.filter_by(banned=False, hidden=False, **query_args)
-                .filter(*filters)
-                .paginate(per_page=50, max_per_page=100, error_out=False)
+            users = db.paginate(
+                select(Users)
+                .filter_by(banned=False, hidden=False, **query_args)
+                .where(*filters),
+                per_page=50,
+                max_per_page=100,
+                error_out=False,
             )
 
         response = UserSchema(view="user", many=True).dump(users.items)
@@ -229,7 +234,7 @@ class UserPublic(Resource):
         },
     )
     def patch(self, user_id):
-        user = Users.query.filter_by(id=user_id).first_or_404()
+        user = db.first_or_404(select(Users).filter_by(id=user_id))
         data = request.get_json()
         data["id"] = user_id
 
@@ -275,13 +280,13 @@ class UserPublic(Resource):
                 400,
             )
 
-        Notifications.query.filter_by(user_id=user_id).delete()
-        Awards.query.filter_by(user_id=user_id).delete()
-        Unlocks.query.filter_by(user_id=user_id).delete()
-        Submissions.query.filter_by(user_id=user_id).delete()
-        Solves.query.filter_by(user_id=user_id).delete()
-        Tracking.query.filter_by(user_id=user_id).delete()
-        Users.query.filter_by(id=user_id).delete()
+        db.session.execute(delete(Notifications).filter_by(user_id=user_id))
+        db.session.execute(delete(Awards).filter_by(user_id=user_id))
+        db.session.execute(delete(Unlocks).filter_by(user_id=user_id))
+        db.session.execute(delete(Submissions).filter_by(user_id=user_id))
+        db.session.execute(delete(Solves).filter_by(user_id=user_id))
+        db.session.execute(delete(Tracking).filter_by(user_id=user_id))
+        db.session.execute(delete(Users).filter_by(id=user_id))
         db.session.commit()
         db.session.close()
 
@@ -426,7 +431,7 @@ class UserPublicSolves(Resource):
     @check_account_visibility
     @check_score_visibility
     def get(self, user_id):
-        user = Users.query.filter_by(id=user_id).first_or_404()
+        user = db.first_or_404(select(Users).filter_by(id=user_id))
 
         if (user.banned or user.hidden) and is_admin() is False:
             abort(404)
@@ -446,7 +451,7 @@ class UserPublicFails(Resource):
     @check_account_visibility
     @check_score_visibility
     def get(self, user_id):
-        user = Users.query.filter_by(id=user_id).first_or_404()
+        user = db.first_or_404(select(Users).filter_by(id=user_id))
 
         if (user.banned or user.hidden) and is_admin() is False:
             abort(404)
@@ -474,7 +479,7 @@ class UserPublicAwards(Resource):
     @check_account_visibility
     @check_score_visibility
     def get(self, user_id):
-        user = Users.query.filter_by(id=user_id).first_or_404()
+        user = db.first_or_404(select(Users).filter_by(id=user_id))
 
         if (user.banned or user.hidden) and is_admin() is False:
             abort(404)
@@ -500,7 +505,7 @@ class UserEmails(Resource):
         req = request.get_json()
         subject = (req.get("subject") or "").strip()
         text = req.get("text", "").strip()
-        user = Users.query.filter_by(id=user_id).first_or_404()
+        user = db.first_or_404(select(Users).filter_by(id=user_id))
 
         if get_mail_provider() is None:
             return (

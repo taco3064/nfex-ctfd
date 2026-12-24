@@ -1,6 +1,6 @@
 from flask import request
 from flask_restx import Resource
-from sqlalchemy import Integer, func
+from sqlalchemy import Integer, func, select
 from sqlalchemy.sql import and_
 from sqlalchemy.sql.expression import cast
 
@@ -26,11 +26,9 @@ class ChallengePropertyCounts(Resource):
                 Challenges, request.args.get("target", "category"), Challenges.category
             )
             # We cast this to Integer to deal with cases where SQLAlchemy will give us a Decimal instead
-            data = (
-                Challenges.query.with_entities(c1, cast(aggregate_func(c2), Integer))
-                .group_by(c1)
-                .all()
-            )
+            data = db.session.execute(
+                select(c1, cast(aggregate_func(c2), Integer)).group_by(c1)
+            ).all()
             return {"success": True, "data": dict(data)}
         else:
             response = {"message": "That could not be found"}, 404
@@ -41,35 +39,29 @@ class ChallengePropertyCounts(Resource):
 class ChallengeSolveStatistics(Resource):
     @admins_only
     def get(self):
-        chals = (
-            Challenges.query.filter(
-                and_(Challenges.state != "hidden", Challenges.state != "locked")
-            )
+        chals = db.session.scalars(
+            select(Challenges)
+            .where(and_(Challenges.state != "hidden", Challenges.state != "locked"))
             .order_by(Challenges.value)
-            .all()
-        )
+        ).all()
 
         Model = get_model()
 
         solves_sub = (
-            db.session.query(
-                Solves.challenge_id, db.func.count(Solves.challenge_id).label("solves")
-            )
+            select(Solves.challenge_id, func.count(Solves.challenge_id).label("solves"))
             .join(Model, Solves.account_id == Model.id)
-            .filter(Model.banned == False, Model.hidden == False)
+            .where(Model.banned == False, Model.hidden == False)
             .group_by(Solves.challenge_id)
             .subquery()
         )
 
-        solves = (
-            db.session.query(
+        solves = db.session.execute(
+            select(
                 solves_sub.columns.challenge_id,
                 solves_sub.columns.solves,
                 Challenges.name,
-            )
-            .join(Challenges, solves_sub.columns.challenge_id == Challenges.id)
-            .all()
-        )
+            ).join(Challenges, solves_sub.columns.challenge_id == Challenges.id)
+        ).all()
 
         response = []
         has_solves = []
@@ -91,37 +83,40 @@ class ChallengeSolveStatistics(Resource):
 class ChallengeSolvePercentages(Resource):
     @admins_only
     def get(self):
-        challenges = (
-            Challenges.query.add_columns(
+        challenges = db.session.execute(
+            select(Challenges)
+            .add_columns(
                 Challenges.id,
                 Challenges.name,
                 Challenges.state,
                 Challenges.max_attempts,
             )
             .order_by(Challenges.value)
-            .all()
-        )
+        ).all()
 
         Model = get_model()
 
-        teams_with_points = (
-            db.session.query(Solves.account_id)
+        accounts_with_solves = (
+            select(Solves.account_id)
             .join(Model)
-            .filter(Model.banned == False, Model.hidden == False)
+            .where(Model.banned == False, Model.hidden == False)
             .group_by(Solves.account_id)
-            .count()
+        )
+        teams_with_points = db.session.scalar(
+            select(func.count()).select_from(accounts_with_solves.subquery())
         )
 
         percentage_data = []
         for challenge in challenges:
-            solve_count = (
-                Solves.query.join(Model, Solves.account_id == Model.id)
-                .filter(
+            solve_count = db.session.scalar(
+                select(func.count())
+                .select_from(Solves)
+                .join(Model, Solves.account_id == Model.id)
+                .where(
                     Solves.challenge_id == challenge.id,
                     Model.banned == False,
                     Model.hidden == False,
                 )
-                .count()
             )
 
             if teams_with_points > 0:

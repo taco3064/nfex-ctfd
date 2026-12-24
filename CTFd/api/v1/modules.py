@@ -1,6 +1,7 @@
 from flask import request
 from flask_restx import Namespace, Resource
 from marshmallow import ValidationError
+from sqlalchemy import select
 
 from CTFd.api.v1.helpers.request import validate_args
 from CTFd.cache import clear_accessible_module_ids, clear_challenges
@@ -45,12 +46,12 @@ class ModuleList(Resource):
         field = str(query_args.pop("field", None))
         filters = build_model_filters(model=Modules, query=q, field=field)
 
-        modules = (
-            Modules.query.filter_by(**query_args)
-            .filter(*filters)
+        modules = db.session.scalars(
+            select(Modules)
+            .filter_by(**query_args)
+            .where(*filters)
             .order_by(Modules.id.asc())
-            .all()
-        )
+        ).all()
         schema = ModuleSchema(many=True)
         response = schema.dump(modules)
         return {"success": True, "data": response}
@@ -75,14 +76,14 @@ class ModuleList(Resource):
 class Module(Resource):
     @admins_only
     def get(self, module_id):
-        module = Modules.query.filter_by(id=module_id).first_or_404()
+        module = db.first_or_404(select(Modules).filter_by(id=module_id))
         schema = ModuleSchema()
         response = schema.dump(module)
         return {"success": True, "data": response}
 
     @admins_only
     def patch(self, module_id):
-        module = Modules.query.filter_by(id=module_id).first_or_404()
+        module = db.first_or_404(select(Modules).filter_by(id=module_id))
         schema = ModuleSchema()
         req = request.get_json()
         try:
@@ -98,7 +99,7 @@ class Module(Resource):
 
     @admins_only
     def delete(self, module_id):
-        module = Modules.query.filter_by(id=module_id).first_or_404()
+        module = db.first_or_404(select(Modules).filter_by(id=module_id))
         db.session.delete(module)
         db.session.commit()
         clear_accessible_module_ids()
@@ -111,9 +112,9 @@ class Module(Resource):
 class ModuleChallengeList(Resource):
     @admins_only
     def get(self, module_id):
-        Modules.query.filter_by(id=module_id).first_or_404()
-        challenges = Challenges.query.filter(
-            Challenges.modules.any(Modules.id == module_id)
+        db.first_or_404(select(Modules).filter_by(id=module_id))
+        challenges = db.session.scalars(
+            select(Challenges).where(Challenges.modules.any(Modules.id == module_id))
         ).all()
         schema = ModuleChallengeSchema(many=True)
         response = schema.dump(challenges)
@@ -121,7 +122,7 @@ class ModuleChallengeList(Resource):
 
     @admins_only
     def post(self, module_id):
-        Modules.query.filter_by(id=module_id).first_or_404()
+        db.first_or_404(select(Modules).filter_by(id=module_id))
         req = request.get_json() or {}
         challenge_id = req.get("challenge_id")
         if not challenge_id:
@@ -130,9 +131,11 @@ class ModuleChallengeList(Resource):
                 "errors": {"challenge_id": ["challenge_id is required"]},
             }, 400
 
-        challenge = Challenges.query.filter_by(id=challenge_id).first_or_404()
-        link = ModuleChallenges.query.filter_by(
-            module_id=module_id, challenge_id=challenge.id
+        challenge = db.first_or_404(select(Challenges).filter_by(id=challenge_id))
+        link = db.session.scalars(
+            select(ModuleChallenges)
+            .filter_by(module_id=module_id, challenge_id=challenge.id)
+            .limit(1)
         ).first()
         if link is None:
             db.session.add(
@@ -151,9 +154,11 @@ class ModuleChallengeList(Resource):
 class ModuleChallengeItem(Resource):
     @admins_only
     def delete(self, module_id, challenge_id):
-        link = ModuleChallenges.query.filter_by(
-            module_id=module_id, challenge_id=challenge_id
-        ).first_or_404()
+        link = db.first_or_404(
+            select(ModuleChallenges).filter_by(
+                module_id=module_id, challenge_id=challenge_id
+            )
+        )
         db.session.delete(link)
         db.session.commit()
         clear_challenges()
@@ -165,15 +170,17 @@ class ModuleChallengeItem(Resource):
 class ModuleAudienceAccessList(Resource):
     @admins_only
     def get(self, module_id):
-        Modules.query.filter_by(id=module_id).first_or_404()
-        links = ModuleAudienceAccess.query.filter_by(module_id=module_id).all()
+        db.first_or_404(select(Modules).filter_by(id=module_id))
+        links = db.session.scalars(
+            select(ModuleAudienceAccess).filter_by(module_id=module_id)
+        ).all()
         schema = ModuleAudienceAccessSchema(many=True)
         response = schema.dump(links)
         return {"success": True, "data": response}
 
     @admins_only
     def post(self, module_id):
-        Modules.query.filter_by(id=module_id).first_or_404()
+        db.first_or_404(select(Modules).filter_by(id=module_id))
         req = request.get_json() or {}
         req["module_id"] = module_id
         if not req.get("audience_id"):
@@ -200,9 +207,11 @@ class ModuleAudienceAccessList(Resource):
 class ModuleAudienceAccessItem(Resource):
     @admins_only
     def delete(self, module_id, audience_id):
-        link = ModuleAudienceAccess.query.filter_by(
-            module_id=module_id, audience_id=audience_id
-        ).first_or_404()
+        link = db.first_or_404(
+            select(ModuleAudienceAccess).filter_by(
+                module_id=module_id, audience_id=audience_id
+            )
+        )
         db.session.delete(link)
         db.session.commit()
         clear_accessible_module_ids()

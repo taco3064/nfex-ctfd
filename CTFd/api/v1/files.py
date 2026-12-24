@@ -2,6 +2,7 @@ from typing import List
 
 from flask import request
 from flask_restx import Namespace, Resource
+from sqlalchemy import select
 
 from CTFd.api.v1.helpers.request import validate_args
 from CTFd.api.v1.helpers.schemas import sqlalchemy_to_pydantic
@@ -65,7 +66,9 @@ class FilesList(Resource):
         field = str(query_args.pop("field", None))
         filters = build_model_filters(model=Files, query=q, field=field)
 
-        files = Files.query.filter_by(**query_args).filter(*filters).all()
+        files = db.session.scalars(
+            select(Files).filter_by(**query_args).where(*filters)
+        ).all()
         schema = FileSchema(many=True)
         response = schema.dump(files)
 
@@ -150,7 +153,7 @@ class FilesDetail(Resource):
         },
     )
     def get(self, file_id):
-        f = Files.query.filter_by(id=file_id).first_or_404()
+        f = db.first_or_404(select(Files).filter_by(id=file_id))
         schema = FileSchema()
         response = schema.dump(f)
 
@@ -162,7 +165,7 @@ class FilesDetail(Resource):
         responses={200: ("Success", "APISimpleSuccessResponse")},
     )
     def delete(self, file_id):
-        f = Files.query.filter_by(id=file_id).first_or_404()
+        f = db.first_or_404(select(Files).filter_by(id=file_id))
 
         uploads.delete_file(file_id=f.id)
         db.session.delete(f)

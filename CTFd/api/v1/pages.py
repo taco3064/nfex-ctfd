@@ -3,6 +3,7 @@ from typing import List
 from flask import request
 from flask_restx import Namespace, Resource
 from marshmallow import ValidationError
+from sqlalchemy import select
 
 from CTFd.api.v1.helpers.request import validate_args
 from CTFd.api.v1.helpers.schemas import sqlalchemy_to_pydantic
@@ -78,7 +79,9 @@ class PageList(Resource):
         field = str(query_args.pop("field", None))
         filters = build_model_filters(model=Pages, query=q, field=field)
 
-        pages = Pages.query.filter_by(**query_args).filter(*filters).all()
+        pages = db.session.scalars(
+            select(Pages).filter_by(**query_args).where(*filters)
+        ).all()
         schema = PageSchema(exclude=["content"], many=True)
         response = schema.dump(pages)
 
@@ -130,7 +133,7 @@ class PageDetail(Resource):
     @admins_only
     @pages_namespace.doc(description="Endpoint to read a page object")
     def get(self, page_id):
-        page = Pages.query.filter_by(id=page_id).first_or_404()
+        page = db.first_or_404(select(Pages).filter_by(id=page_id))
         schema = PageSchema()
         response = schema.dump(page)
 
@@ -139,7 +142,7 @@ class PageDetail(Resource):
     @admins_only
     @pages_namespace.doc(description="Endpoint to edit a page object")
     def patch(self, page_id):
-        page = Pages.query.filter_by(id=page_id).first_or_404()
+        page = db.first_or_404(select(Pages).filter_by(id=page_id))
         req = request.get_json()
 
         schema = PageSchema(partial=True)
@@ -163,7 +166,7 @@ class PageDetail(Resource):
         responses={200: ("Success", "APISimpleSuccessResponse")},
     )
     def delete(self, page_id):
-        page = Pages.query.filter_by(id=page_id).first_or_404()
+        page = db.first_or_404(select(Pages).filter_by(id=page_id))
         db.session.delete(page)
         db.session.commit()
         db.session.close()
