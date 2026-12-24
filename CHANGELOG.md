@@ -37,6 +37,8 @@
 - `str(url)` hides the password of a database URL. Use `url.render_as_string(hide_password=False)` to connect
 - A plugin that opens its own PostgreSQL connection should read `SQLALCHEMY_DATABASE_URI` from the app settings, or name `postgresql+psycopg2://` itself
 - The top-level names `BaseQuery` and `Pagination` of `flask_sqlalchemy` are gone. `banal` is no longer installed
+- The models now use the typed style of SQLAlchemy 2. Plugin models written with `db.Model` and `db.Column` need no change
+- A plugin model with its own metaclass must derive that metaclass from `type(db.Model)` instead of `flask_sqlalchemy.model.DefaultMeta`
 
 **Plugins that use SQLAlchemy-Utils directly**
 
