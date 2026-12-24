@@ -1,4 +1,7 @@
+from typing import Optional
+
 from flask import Blueprint
+from sqlalchemy.orm import Mapped, mapped_column
 
 from CTFd.exceptions.challenges import (
     ChallengeCreateException,
@@ -15,13 +18,15 @@ from CTFd.utils.dates import parse_iso_datetime
 
 class DynamicChallenge(Challenges):
     __mapper_args__ = {"polymorphic_identity": "dynamic"}
-    id = db.Column(
+    id: Mapped[int] = mapped_column(
         db.Integer, db.ForeignKey("challenges.id", ondelete="CASCADE"), primary_key=True
     )
-    dynamic_initial = db.Column(db.Integer, default=0)
-    dynamic_minimum = db.Column(db.Integer, default=0)
-    dynamic_decay = db.Column(db.Integer, default=0)
-    dynamic_function = db.Column(db.String(32), default="logarithmic")
+    dynamic_initial: Mapped[Optional[int]] = mapped_column(db.Integer, default=0)
+    dynamic_minimum: Mapped[Optional[int]] = mapped_column(db.Integer, default=0)
+    dynamic_decay: Mapped[Optional[int]] = mapped_column(db.Integer, default=0)
+    dynamic_function: Mapped[Optional[str]] = mapped_column(
+        db.String(32), default="logarithmic"
+    )
 
     @property
     def initial(self):

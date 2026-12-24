@@ -1,15 +1,29 @@
 import datetime
 from collections import defaultdict
+from typing import Any, Optional
 
 from flask_marshmallow import Marshmallow
 from flask_sqlalchemy import SQLAlchemy
+from sqlalchemy import func, select
 from sqlalchemy.ext.compiler import compiles
 from sqlalchemy.ext.hybrid import hybrid_property
-from sqlalchemy.orm import column_property, validates
+from sqlalchemy.orm import (
+    DeclarativeBase,
+    Mapped,
+    column_property,
+    mapped_column,
+    relationship,
+    validates,
+)
 
 from CTFd.cache import cache
 
-db = SQLAlchemy()
+
+class Base(DeclarativeBase):
+    pass
+
+
+db = SQLAlchemy(model_class=Base)
 ma = Marshmallow()
 
 
@@ -54,15 +68,25 @@ def compile_datetime_mysql(_type, _compiler, **kw):
 
 class Notifications(db.Model):
     __tablename__ = "notifications"
-    id = db.Column(db.Integer, primary_key=True)
-    title = db.Column(db.Text)
-    content = db.Column(db.Text)
-    date = db.Column(db.DateTime, default=datetime.datetime.utcnow)
-    user_id = db.Column(db.Integer, db.ForeignKey("users.id"))
-    team_id = db.Column(db.Integer, db.ForeignKey("teams.id"))
+    id: Mapped[int] = mapped_column(db.Integer, primary_key=True)
+    title: Mapped[Optional[str]] = mapped_column(db.Text)
+    content: Mapped[Optional[str]] = mapped_column(db.Text)
+    date: Mapped[Optional[datetime.datetime]] = mapped_column(
+        db.DateTime, default=datetime.datetime.utcnow
+    )
+    user_id: Mapped[Optional[int]] = mapped_column(
+        db.Integer, db.ForeignKey("users.id")
+    )
+    team_id: Mapped[Optional[int]] = mapped_column(
+        db.Integer, db.ForeignKey("teams.id")
+    )
 
-    user = db.relationship("Users", foreign_keys="Notifications.user_id", lazy="select")
-    team = db.relationship("Teams", foreign_keys="Notifications.team_id", lazy="select")
+    user: Mapped[Optional["Users"]] = relationship(
+        foreign_keys="Notifications.user_id", lazy="select"
+    )
+    team: Mapped[Optional["Teams"]] = relationship(
+        foreign_keys="Notifications.team_id", lazy="select"
+    )
 
     @property
     def html(self):
@@ -77,17 +101,17 @@ class Notifications(db.Model):
 
 class Pages(db.Model):
     __tablename__ = "pages"
-    id = db.Column(db.Integer, primary_key=True)
-    title = db.Column(db.String(80))
-    route = db.Column(db.String(128), unique=True)
-    content = db.Column(db.Text)
-    draft = db.Column(db.Boolean)
-    hidden = db.Column(db.Boolean)
-    auth_required = db.Column(db.Boolean)
-    format = db.Column(db.String(80), default="markdown")
-    link_target = db.Column(db.String(80), nullable=True)
+    id: Mapped[int] = mapped_column(db.Integer, primary_key=True)
+    title: Mapped[Optional[str]] = mapped_column(db.String(80))
+    route: Mapped[Optional[str]] = mapped_column(db.String(128), unique=True)
+    content: Mapped[Optional[str]] = mapped_column(db.Text)
+    draft: Mapped[Optional[bool]] = mapped_column(db.Boolean)
+    hidden: Mapped[Optional[bool]] = mapped_column(db.Boolean)
+    auth_required: Mapped[Optional[bool]] = mapped_column(db.Boolean)
+    format: Mapped[Optional[str]] = mapped_column(db.String(80), default="markdown")
+    link_target: Mapped[Optional[str]] = mapped_column(db.String(80))
 
-    files = db.relationship("PageFiles", backref="page")
+    files: Mapped[list["PageFiles"]] = relationship(back_populates="page")
 
     @property
     def html(self):
@@ -109,42 +133,45 @@ class Pages(db.Model):
 
 class Challenges(db.Model):
     __tablename__ = "challenges"
-    id = db.Column(db.Integer, primary_key=True)
-    name = db.Column(db.String(80))
-    description = db.Column(db.Text)
-    attribution = db.Column(db.Text)
-    connection_info = db.Column(db.Text)
-    next_id = db.Column(db.Integer, db.ForeignKey("challenges.id", ondelete="SET NULL"))
-    max_attempts = db.Column(db.Integer, default=0)
-    value = db.Column(db.Integer)
-    category = db.Column(db.String(80))
-    type = db.Column(db.String(80))
-    state = db.Column(db.String(80), nullable=False, default="visible")
-    logic = db.Column(db.String(80), nullable=False, default="any")
-    initial = db.Column(db.Integer, nullable=True)
-    minimum = db.Column(db.Integer, nullable=True)
-    decay = db.Column(db.Integer, nullable=True)
-    position = db.Column(db.Integer, nullable=False, default=0)
-    function = db.Column(db.String(32), default="static")
-    scheduled_at = db.Column(db.DateTime, nullable=True)
+    id: Mapped[int] = mapped_column(db.Integer, primary_key=True)
+    name: Mapped[Optional[str]] = mapped_column(db.String(80))
+    description: Mapped[Optional[str]] = mapped_column(db.Text)
+    attribution: Mapped[Optional[str]] = mapped_column(db.Text)
+    connection_info: Mapped[Optional[str]] = mapped_column(db.Text)
+    next_id: Mapped[Optional[int]] = mapped_column(
+        db.Integer, db.ForeignKey("challenges.id", ondelete="SET NULL")
+    )
+    max_attempts: Mapped[Optional[int]] = mapped_column(db.Integer, default=0)
+    value: Mapped[Optional[int]] = mapped_column(db.Integer)
+    category: Mapped[Optional[str]] = mapped_column(db.String(80))
+    type: Mapped[Optional[str]] = mapped_column(db.String(80))
+    state: Mapped[str] = mapped_column(db.String(80), default="visible")
+    logic: Mapped[str] = mapped_column(db.String(80), default="any")
+    initial: Mapped[Optional[int]] = mapped_column(db.Integer)
+    minimum: Mapped[Optional[int]] = mapped_column(db.Integer)
+    decay: Mapped[Optional[int]] = mapped_column(db.Integer)
+    position: Mapped[int] = mapped_column(db.Integer, default=0)
+    function: Mapped[Optional[str]] = mapped_column(db.String(32), default="static")
+    scheduled_at: Mapped[Optional[datetime.datetime]] = mapped_column(db.DateTime)
 
-    requirements = db.Column(db.JSON)
+    requirements: Mapped[Optional[Any]] = mapped_column(db.JSON)
 
-    modules = db.relationship(
-        "Modules",
+    modules: Mapped[list["Modules"]] = relationship(
         secondary="module_challenges",
         order_by="Modules.id",
         lazy="selectin",
         back_populates="challenges",
     )
-    files = db.relationship("ChallengeFiles", backref="challenge")
-    tags = db.relationship("Tags", backref="challenge")
-    hints = db.relationship("Hints", backref="challenge")
-    flags = db.relationship("Flags", backref="challenge")
-    comments = db.relationship("ChallengeComments", backref="challenge")
-    topics = db.relationship("ChallengeTopics", backref="challenge")
-    solution = db.relationship("Solutions", backref="challenge", uselist=False)
-    ratings = db.relationship("Ratings", backref="challenge")
+    files: Mapped[list["ChallengeFiles"]] = relationship(back_populates="challenge")
+    tags: Mapped[list["Tags"]] = relationship(back_populates="challenge")
+    hints: Mapped[list["Hints"]] = relationship(back_populates="challenge")
+    flags: Mapped[list["Flags"]] = relationship(back_populates="challenge")
+    comments: Mapped[list["ChallengeComments"]] = relationship(
+        back_populates="challenge"
+    )
+    topics: Mapped[list["ChallengeTopics"]] = relationship(back_populates="challenge")
+    solution: Mapped[Optional["Solutions"]] = relationship(back_populates="challenge")
+    ratings: Mapped[list["Ratings"]] = relationship(back_populates="challenge")
 
     class alt_defaultdict(defaultdict):
         """
@@ -198,7 +225,9 @@ class Challenges(db.Model):
         if not ids:
             self.modules = []
             return
-        self.modules = Modules.query.filter(Modules.id.in_(set(ids))).all()
+        self.modules = db.session.scalars(
+            select(Modules).where(Modules.id.in_(set(ids)))
+        ).all()
 
     def __init__(self, *args, **kwargs):
         super(Challenges, self).__init__(**kwargs)
@@ -209,15 +238,17 @@ class Challenges(db.Model):
 
 class Hints(db.Model):
     __tablename__ = "hints"
-    id = db.Column(db.Integer, primary_key=True)
-    title = db.Column(db.String(80))
-    type = db.Column(db.String(80), default="standard")
-    challenge_id = db.Column(
+    id: Mapped[int] = mapped_column(db.Integer, primary_key=True)
+    title: Mapped[Optional[str]] = mapped_column(db.String(80))
+    type: Mapped[Optional[str]] = mapped_column(db.String(80), default="standard")
+    challenge_id: Mapped[Optional[int]] = mapped_column(
         db.Integer, db.ForeignKey("challenges.id", ondelete="CASCADE")
     )
-    content = db.Column(db.Text)
-    cost = db.Column(db.Integer, default=0)
-    requirements = db.Column(db.JSON)
+    content: Mapped[Optional[str]] = mapped_column(db.Text)
+    cost: Mapped[Optional[int]] = mapped_column(db.Integer, default=0)
+    requirements: Mapped[Optional[Any]] = mapped_column(db.JSON)
+
+    challenge: Mapped[Optional["Challenges"]] = relationship(back_populates="hints")
 
     __mapper_args__ = {"polymorphic_identity": "standard", "polymorphic_on": type}
 
@@ -255,20 +286,30 @@ class Hints(db.Model):
 
 class Awards(db.Model):
     __tablename__ = "awards"
-    id = db.Column(db.Integer, primary_key=True)
-    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"))
-    team_id = db.Column(db.Integer, db.ForeignKey("teams.id", ondelete="CASCADE"))
-    type = db.Column(db.String(80), default="standard")
-    name = db.Column(db.String(80))
-    description = db.Column(db.Text)
-    date = db.Column(db.DateTime, default=datetime.datetime.utcnow)
-    value = db.Column(db.Integer)
-    category = db.Column(db.String(80))
-    icon = db.Column(db.Text)
-    requirements = db.Column(db.JSON)
+    id: Mapped[int] = mapped_column(db.Integer, primary_key=True)
+    user_id: Mapped[Optional[int]] = mapped_column(
+        db.Integer, db.ForeignKey("users.id", ondelete="CASCADE")
+    )
+    team_id: Mapped[Optional[int]] = mapped_column(
+        db.Integer, db.ForeignKey("teams.id", ondelete="CASCADE")
+    )
+    type: Mapped[Optional[str]] = mapped_column(db.String(80), default="standard")
+    name: Mapped[Optional[str]] = mapped_column(db.String(80))
+    description: Mapped[Optional[str]] = mapped_column(db.Text)
+    date: Mapped[Optional[datetime.datetime]] = mapped_column(
+        db.DateTime, default=datetime.datetime.utcnow
+    )
+    value: Mapped[Optional[int]] = mapped_column(db.Integer)
+    category: Mapped[Optional[str]] = mapped_column(db.String(80))
+    icon: Mapped[Optional[str]] = mapped_column(db.Text)
+    requirements: Mapped[Optional[Any]] = mapped_column(db.JSON)
 
-    user = db.relationship("Users", foreign_keys="Awards.user_id", lazy="select")
-    team = db.relationship("Teams", foreign_keys="Awards.team_id", lazy="select")
+    user: Mapped[Optional["Users"]] = relationship(
+        foreign_keys="Awards.user_id", lazy="select"
+    )
+    team: Mapped[Optional["Teams"]] = relationship(
+        foreign_keys="Awards.team_id", lazy="select"
+    )
 
     __mapper_args__ = {"polymorphic_identity": "standard", "polymorphic_on": type}
 
@@ -291,11 +332,13 @@ class Awards(db.Model):
 
 class Tags(db.Model):
     __tablename__ = "tags"
-    id = db.Column(db.Integer, primary_key=True)
-    challenge_id = db.Column(
+    id: Mapped[int] = mapped_column(db.Integer, primary_key=True)
+    challenge_id: Mapped[Optional[int]] = mapped_column(
         db.Integer, db.ForeignKey("challenges.id", ondelete="CASCADE")
     )
-    value = db.Column(db.String(80))
+    value: Mapped[Optional[str]] = mapped_column(db.String(80))
+
+    challenge: Mapped[Optional["Challenges"]] = relationship(back_populates="tags")
 
     def __init__(self, *args, **kwargs):
         super(Tags, self).__init__(**kwargs)
@@ -303,8 +346,8 @@ class Tags(db.Model):
 
 class Topics(db.Model):
     __tablename__ = "topics"
-    id = db.Column(db.Integer, primary_key=True)
-    value = db.Column(db.String(255), unique=True)
+    id: Mapped[int] = mapped_column(db.Integer, primary_key=True)
+    value: Mapped[Optional[str]] = mapped_column(db.String(255), unique=True)
 
     def __init__(self, *args, **kwargs):
         super(Topics, self).__init__(**kwargs)
@@ -312,15 +355,18 @@ class Topics(db.Model):
 
 class ChallengeTopics(db.Model):
     __tablename__ = "challenge_topics"
-    id = db.Column(db.Integer, primary_key=True)
-    challenge_id = db.Column(
+    id: Mapped[int] = mapped_column(db.Integer, primary_key=True)
+    challenge_id: Mapped[Optional[int]] = mapped_column(
         db.Integer, db.ForeignKey("challenges.id", ondelete="CASCADE")
     )
-    topic_id = db.Column(db.Integer, db.ForeignKey("topics.id", ondelete="CASCADE"))
-
-    topic = db.relationship(
-        "Topics", foreign_keys="ChallengeTopics.topic_id", lazy="select"
+    topic_id: Mapped[Optional[int]] = mapped_column(
+        db.Integer, db.ForeignKey("topics.id", ondelete="CASCADE")
     )
+
+    topic: Mapped[Optional["Topics"]] = relationship(
+        foreign_keys="ChallengeTopics.topic_id", lazy="select"
+    )
+    challenge: Mapped[Optional["Challenges"]] = relationship(back_populates="topics")
 
     def __init__(self, *args, **kwargs):
         super(ChallengeTopics, self).__init__(**kwargs)
@@ -328,12 +374,14 @@ class ChallengeTopics(db.Model):
 
 class Solutions(db.Model):
     __tablename__ = "solutions"
-    id = db.Column(db.Integer, primary_key=True)
-    challenge_id = db.Column(
+    id: Mapped[int] = mapped_column(db.Integer, primary_key=True)
+    challenge_id: Mapped[Optional[int]] = mapped_column(
         db.Integer, db.ForeignKey("challenges.id", ondelete="CASCADE"), unique=True
     )
-    content = db.Column(db.Text)
-    state = db.Column(db.String(80), nullable=False, default="hidden")
+    content: Mapped[Optional[str]] = mapped_column(db.Text)
+    state: Mapped[str] = mapped_column(db.String(80), default="hidden")
+
+    challenge: Mapped[Optional["Challenges"]] = relationship(back_populates="solution")
 
     @property
     def html(self):
@@ -351,10 +399,10 @@ class Solutions(db.Model):
 
 class Files(db.Model):
     __tablename__ = "files"
-    id = db.Column(db.Integer, primary_key=True)
-    type = db.Column(db.String(80), default="standard")
-    location = db.Column(db.Text)
-    sha1sum = db.Column(db.String(40))
+    id: Mapped[int] = mapped_column(db.Integer, primary_key=True)
+    type: Mapped[Optional[str]] = mapped_column(db.String(80), default="standard")
+    location: Mapped[Optional[str]] = mapped_column(db.Text)
+    sha1sum: Mapped[Optional[str]] = mapped_column(db.String(40))
 
     __mapper_args__ = {"polymorphic_identity": "standard", "polymorphic_on": type}
 
@@ -369,9 +417,11 @@ class Files(db.Model):
 
 class ChallengeFiles(Files):
     __mapper_args__ = {"polymorphic_identity": "challenge"}
-    challenge_id = db.Column(
+    challenge_id: Mapped[Optional[int]] = mapped_column(
         db.Integer, db.ForeignKey("challenges.id", ondelete="CASCADE")
     )
+
+    challenge: Mapped[Optional["Challenges"]] = relationship(back_populates="files")
 
     def __init__(self, *args, **kwargs):
         super(ChallengeFiles, self).__init__(**kwargs)
@@ -379,7 +429,11 @@ class ChallengeFiles(Files):
 
 class PageFiles(Files):
     __mapper_args__ = {"polymorphic_identity": "page"}
-    page_id = db.Column(db.Integer, db.ForeignKey("pages.id"))
+    page_id: Mapped[Optional[int]] = mapped_column(
+        db.Integer, db.ForeignKey("pages.id")
+    )
+
+    page: Mapped[Optional["Pages"]] = relationship(back_populates="files")
 
     def __init__(self, *args, **kwargs):
         super(PageFiles, self).__init__(**kwargs)
@@ -387,20 +441,22 @@ class PageFiles(Files):
 
 class SolutionFiles(Files):
     __mapper_args__ = {"polymorphic_identity": "solution"}
-    solution_id = db.Column(
+    solution_id: Mapped[Optional[int]] = mapped_column(
         db.Integer, db.ForeignKey("solutions.id", ondelete="CASCADE")
     )
 
 
 class Flags(db.Model):
     __tablename__ = "flags"
-    id = db.Column(db.Integer, primary_key=True)
-    challenge_id = db.Column(
+    id: Mapped[int] = mapped_column(db.Integer, primary_key=True)
+    challenge_id: Mapped[Optional[int]] = mapped_column(
         db.Integer, db.ForeignKey("challenges.id", ondelete="CASCADE")
     )
-    type = db.Column(db.String(80))
-    content = db.Column(db.Text)
-    data = db.Column(db.Text)
+    type: Mapped[Optional[str]] = mapped_column(db.String(80))
+    content: Mapped[Optional[str]] = mapped_column(db.Text)
+    data: Mapped[Optional[str]] = mapped_column(db.Text)
+
+    challenge: Mapped[Optional["Challenges"]] = relationship(back_populates="flags")
 
     __mapper_args__ = {"polymorphic_on": type}
 
@@ -415,42 +471,48 @@ class Users(db.Model):
     __tablename__ = "users"
     __table_args__ = (db.UniqueConstraint("id", "oauth_id"), {})
     # Core attributes
-    id = db.Column(db.Integer, primary_key=True)
-    oauth_id = db.Column(db.Integer, unique=True)
+    id: Mapped[int] = mapped_column(db.Integer, primary_key=True)
+    oauth_id: Mapped[Optional[int]] = mapped_column(db.Integer, unique=True)
     # User names are not constrained to be unique to allow for official/unofficial teams.
-    name = db.Column(db.String(128))
-    password = db.Column(db.String(128))
-    email = db.Column(db.String(128), unique=True)
-    type = db.Column(db.String(80))
-    secret = db.Column(db.String(128))
+    name: Mapped[Optional[str]] = mapped_column(db.String(128))
+    password: Mapped[Optional[str]] = mapped_column(db.String(128))
+    email: Mapped[Optional[str]] = mapped_column(db.String(128), unique=True)
+    type: Mapped[Optional[str]] = mapped_column(db.String(80))
+    secret: Mapped[Optional[str]] = mapped_column(db.String(128))
 
     # Supplementary attributes
-    website = db.Column(db.String(128))
-    affiliation = db.Column(db.String(128))
-    country = db.Column(db.String(32))
-    bracket_id = db.Column(
+    website: Mapped[Optional[str]] = mapped_column(db.String(128))
+    affiliation: Mapped[Optional[str]] = mapped_column(db.String(128))
+    country: Mapped[Optional[str]] = mapped_column(db.String(32))
+    bracket_id: Mapped[Optional[int]] = mapped_column(
         db.Integer, db.ForeignKey("brackets.id", ondelete="SET NULL")
     )
-    hidden = db.Column(db.Boolean, default=False)
-    banned = db.Column(db.Boolean, default=False)
-    verified = db.Column(db.Boolean, default=False)
-    language = db.Column(db.String(32), nullable=True, default=None)
-    change_password = db.Column(db.Boolean, default=False)
+    hidden: Mapped[Optional[bool]] = mapped_column(db.Boolean, default=False)
+    banned: Mapped[Optional[bool]] = mapped_column(db.Boolean, default=False)
+    verified: Mapped[Optional[bool]] = mapped_column(db.Boolean, default=False)
+    language: Mapped[Optional[str]] = mapped_column(db.String(32), default=None)
+    change_password: Mapped[Optional[bool]] = mapped_column(db.Boolean, default=False)
 
     # Relationship for Teams
-    team_id = db.Column(db.Integer, db.ForeignKey("teams.id"))
-
-    # Relationship for Brackets
-    bracket = db.relationship("Brackets", foreign_keys=[bracket_id], lazy="joined")
-
-    field_entries = db.relationship(
-        "UserFieldEntries",
-        foreign_keys="UserFieldEntries.user_id",
-        lazy="joined",
-        back_populates="user",
+    team_id: Mapped[Optional[int]] = mapped_column(
+        db.Integer, db.ForeignKey("teams.id")
+    )
+    team: Mapped[Optional["Teams"]] = relationship(
+        foreign_keys="Users.team_id", back_populates="members"
     )
 
-    created = db.Column(db.DateTime, default=datetime.datetime.utcnow)
+    # Relationship for Brackets
+    bracket: Mapped[Optional["Brackets"]] = relationship(
+        foreign_keys=[bracket_id], lazy="joined"
+    )
+
+    field_entries: Mapped[list["UserFieldEntries"]] = relationship(
+        foreign_keys="UserFieldEntries.user_id", lazy="joined", back_populates="user"
+    )
+
+    created: Mapped[Optional[datetime.datetime]] = mapped_column(
+        db.DateTime, default=datetime.datetime.utcnow
+    )
 
     __mapper_args__ = {"polymorphic_identity": "user", "polymorphic_on": type}
 
@@ -519,21 +581,23 @@ class Users(db.Model):
 
     @property
     def filled_all_required_fields(self):
-        required_user_fields = {
-            u.id
-            for u in UserFields.query.with_entities(UserFields.id)
-            .filter_by(required=True)
-            .all()
-        }
-        submitted_user_fields = {
-            u.field_id
-            for u in UserFieldEntries.query.with_entities(UserFieldEntries.field_id)
-            .filter_by(user_id=self.id)
-            .all()
-        }
+        required_user_fields = set(
+            db.session.scalars(select(UserFields.id).filter_by(required=True))
+        )
+        submitted_user_fields = set(
+            db.session.scalars(
+                select(UserFieldEntries.field_id).filter_by(user_id=self.id)
+            )
+        )
         # Require that users select a bracket
+        # Count the brackets instead of testing that one exists: with none, the
+        # result is the number 0, which callers testing `is False` let through
         missing_bracket = (
-            Brackets.query.filter_by(type="users").count()
+            db.session.scalar(
+                select(func.count())
+                .select_from(Brackets)
+                .where(Brackets.type == "users")
+            )
             and self.bracket_id is not None
         )
         return required_user_fields.issubset(submitted_user_fields) and missing_bracket
@@ -549,56 +613,65 @@ class Users(db.Model):
     def get_solves(self, admin=False):
         from CTFd.utils import get_config
 
-        solves = Solves.query.filter_by(user_id=self.id).order_by(Solves.date.desc())
+        solves = (
+            select(Solves).where(Solves.user_id == self.id).order_by(Solves.date.desc())
+        )
         freeze = get_config("freeze")
         if freeze and admin is False:
             dt = datetime.datetime.utcfromtimestamp(freeze)
-            solves = solves.filter(Solves.date < dt)
-        return solves.all()
+            solves = solves.where(Solves.date < dt)
+        return db.session.scalars(solves).all()
 
     def get_fails(self, admin=False):
         from CTFd.utils import get_config
 
-        fails = Fails.query.filter_by(user_id=self.id).order_by(Fails.date.desc())
+        fails = (
+            select(Fails).where(Fails.user_id == self.id).order_by(Fails.date.desc())
+        )
         freeze = get_config("freeze")
         if freeze and admin is False:
             dt = datetime.datetime.utcfromtimestamp(freeze)
-            fails = fails.filter(Fails.date < dt)
-        return fails.all()
+            fails = fails.where(Fails.date < dt)
+        return db.session.scalars(fails).all()
 
     def get_awards(self, admin=False):
         from CTFd.utils import get_config
 
-        awards = Awards.query.filter_by(user_id=self.id).order_by(Awards.date.desc())
+        awards = (
+            select(Awards).where(Awards.user_id == self.id).order_by(Awards.date.desc())
+        )
         freeze = get_config("freeze")
         if freeze and admin is False:
             dt = datetime.datetime.utcfromtimestamp(freeze)
-            awards = awards.filter(Awards.date < dt)
-        return awards.all()
+            awards = awards.where(Awards.date < dt)
+        return db.session.scalars(awards).all()
 
     @cache.memoize()
     def get_score(self, admin=False):
         score = db.func.sum(Challenges.value).label("score")
         user = (
-            db.session.query(Solves.user_id, score)
+            select(Solves.user_id, score)
+            .select_from(Solves)
             .join(Users, Solves.user_id == Users.id)
             .join(Challenges, Solves.challenge_id == Challenges.id)
-            .filter(Users.id == self.id)
+            .where(Users.id == self.id)
         )
 
         award_score = db.func.sum(Awards.value).label("award_score")
-        award = db.session.query(award_score).filter_by(user_id=self.id)
+        award = select(award_score).where(Awards.user_id == self.id)
 
         if not admin:
-            freeze = Configs.query.filter_by(key="freeze").first()
+            freeze = db.session.scalars(
+                select(Configs).filter_by(key="freeze").limit(1)
+            ).first()
             if freeze and freeze.value:
                 freeze = int(freeze.value)
                 freeze = datetime.datetime.utcfromtimestamp(freeze)
-                user = user.filter(Solves.date < freeze)
-                award = award.filter(Awards.date < freeze)
+                user = user.where(Solves.date < freeze)
+                award = award.where(Awards.date < freeze)
 
-        user = user.group_by(Solves.user_id).first()
-        award = award.first()
+        user = db.session.execute(user.group_by(Solves.user_id)).first()
+        award = db.session.execute(award).first()
 
         if user and award:
             return int(user.score or 0) + int(award.award_score or 0)
@@ -641,43 +714,46 @@ class Teams(db.Model):
     __tablename__ = "teams"
     __table_args__ = (db.UniqueConstraint("id", "oauth_id"), {})
     # Core attributes
-    id = db.Column(db.Integer, primary_key=True)
-    oauth_id = db.Column(db.Integer, unique=True)
+    id: Mapped[int] = mapped_column(db.Integer, primary_key=True)
+    oauth_id: Mapped[Optional[int]] = mapped_column(db.Integer, unique=True)
     # Team names are not constrained to be unique to allow for official/unofficial teams.
-    name = db.Column(db.String(128))
-    email = db.Column(db.String(128), unique=True)
-    password = db.Column(db.String(128))
-    secret = db.Column(db.String(128))
+    name: Mapped[Optional[str]] = mapped_column(db.String(128))
+    email: Mapped[Optional[str]] = mapped_column(db.String(128), unique=True)
+    password: Mapped[Optional[str]] = mapped_column(db.String(128))
+    secret: Mapped[Optional[str]] = mapped_column(db.String(128))
 
-    members = db.relationship(
-        "Users", backref="team", foreign_keys="Users.team_id", lazy="joined"
+    members: Mapped[list["Users"]] = relationship(
+        back_populates="team", foreign_keys="Users.team_id", lazy="joined"
     )
 
     # Supplementary attributes
-    website = db.Column(db.String(128))
-    affiliation = db.Column(db.String(128))
-    country = db.Column(db.String(32))
-    bracket_id = db.Column(
+    website: Mapped[Optional[str]] = mapped_column(db.String(128))
+    affiliation: Mapped[Optional[str]] = mapped_column(db.String(128))
+    country: Mapped[Optional[str]] = mapped_column(db.String(32))
+    bracket_id: Mapped[Optional[int]] = mapped_column(
         db.Integer, db.ForeignKey("brackets.id", ondelete="SET NULL")
     )
-    hidden = db.Column(db.Boolean, default=False)
-    banned = db.Column(db.Boolean, default=False)
+    hidden: Mapped[Optional[bool]] = mapped_column(db.Boolean, default=False)
+    banned: Mapped[Optional[bool]] = mapped_column(db.Boolean, default=False)
 
     # Relationship for Users
-    captain_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="SET NULL"))
-    captain = db.relationship("Users", foreign_keys=[captain_id])
+    captain_id: Mapped[Optional[int]] = mapped_column(
+        db.Integer, db.ForeignKey("users.id", ondelete="SET NULL")
+    )
+    captain: Mapped[Optional["Users"]] = relationship(foreign_keys=[captain_id])
 
     # Relationship for Brackets
-    bracket = db.relationship("Brackets", foreign_keys=[bracket_id], lazy="joined")
-
-    field_entries = db.relationship(
-        "TeamFieldEntries",
-        foreign_keys="TeamFieldEntries.team_id",
-        lazy="joined",
-        back_populates="team",
+    bracket: Mapped[Optional["Brackets"]] = relationship(
+        foreign_keys=[bracket_id], lazy="joined"
     )
 
-    created = db.Column(db.DateTime, default=datetime.datetime.utcnow)
+    field_entries: Mapped[list["TeamFieldEntries"]] = relationship(
+        foreign_keys="TeamFieldEntries.team_id", lazy="joined", back_populates="team"
+    )
+
+    created: Mapped[Optional[datetime.datetime]] = mapped_column(
+        db.DateTime, default=datetime.datetime.utcnow
+    )
 
     def __init__(self, **kwargs):
         super(Teams, self).__init__(**kwargs)
@@ -724,20 +800,22 @@ class Teams(db.Model):
 
     @property
     def filled_all_required_fields(self):
-        required_team_fields = {
-            u.id
-            for u in TeamFields.query.with_entities(TeamFields.id)
-            .filter_by(required=True)
-            .all()
-        }
-        submitted_team_fields = {
-            u.field_id
-            for u in TeamFieldEntries.query.with_entities(TeamFieldEntries.field_id)
-            .filter_by(team_id=self.id)
-            .all()
-        }
+        required_team_fields = set(
+            db.session.scalars(select(TeamFields.id).filter_by(required=True))
+        )
+        submitted_team_fields = set(
+            db.session.scalars(
+                select(TeamFieldEntries.field_id).filter_by(team_id=self.id)
+            )
+        )
+        # Count the brackets instead of testing that one exists: with none, the
+        # result is the number 0, which callers testing `is False` let through
         missing_bracket = (
-            Brackets.query.filter_by(type="teams").count()
+            db.session.scalar(
+                select(func.count())
+                .select_from(Brackets)
+                .where(Brackets.type == "teams")
+            )
             and self.bracket_id is not None
         )
         return required_team_fields.issubset(submitted_team_fields) and missing_bracket
@@ -798,7 +876,7 @@ class Teams(db.Model):
 
         # Load the team by the ID in the invite
         team_id = invite_object["id"]
-        team = cls.query.filter_by(id=team_id).first_or_404()
+        team = db.get_or_404(cls, team_id)
 
         # Create the team specific secret
         verification_secret = secret_key
@@ -817,48 +895,54 @@ class Teams(db.Model):
 
         member_ids = [member.id for member in self.members]
 
-        solves = Solves.query.filter(Solves.user_id.in_(member_ids)).order_by(
-            Solves.date.desc()
+        solves = (
+            select(Solves)
+            .where(Solves.user_id.in_(member_ids))
+            .order_by(Solves.date.desc())
         )
 
         freeze = get_config("freeze")
         if freeze and admin is False:
             dt = datetime.datetime.utcfromtimestamp(freeze)
-            solves = solves.filter(Solves.date < dt)
+            solves = solves.where(Solves.date < dt)
 
-        return solves.all()
+        return db.session.scalars(solves).all()
 
     def get_fails(self, admin=False):
         from CTFd.utils import get_config
 
         member_ids = [member.id for member in self.members]
 
-        fails = Fails.query.filter(Fails.user_id.in_(member_ids)).order_by(
-            Fails.date.desc()
+        fails = (
+            select(Fails)
+            .where(Fails.user_id.in_(member_ids))
+            .order_by(Fails.date.desc())
         )
 
         freeze = get_config("freeze")
         if freeze and admin is False:
             dt = datetime.datetime.utcfromtimestamp(freeze)
-            fails = fails.filter(Fails.date < dt)
+            fails = fails.where(Fails.date < dt)
 
-        return fails.all()
+        return db.session.scalars(fails).all()
 
     def get_awards(self, admin=False):
         from CTFd.utils import get_config
 
         member_ids = [member.id for member in self.members]
 
-        awards = Awards.query.filter(Awards.user_id.in_(member_ids)).order_by(
-            Awards.date.desc()
+        awards = (
+            select(Awards)
+            .where(Awards.user_id.in_(member_ids))
+            .order_by(Awards.date.desc())
         )
 
         freeze = get_config("freeze")
         if freeze and admin is False:
             dt = datetime.datetime.utcfromtimestamp(freeze)
-            awards = awards.filter(Awards.date < dt)
+            awards = awards.where(Awards.date < dt)
 
-        return awards.all()
+        return db.session.scalars(awards).all()
 
     @cache.memoize()
     def get_score(self, admin=False):
@@ -892,22 +976,32 @@ class Teams(db.Model):
 
 class Submissions(db.Model):
     __tablename__ = "submissions"
-    id = db.Column(db.Integer, primary_key=True)
-    challenge_id = db.Column(
+    id: Mapped[int] = mapped_column(db.Integer, primary_key=True)
+    challenge_id: Mapped[Optional[int]] = mapped_column(
         db.Integer, db.ForeignKey("challenges.id", ondelete="CASCADE")
     )
-    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"))
-    team_id = db.Column(db.Integer, db.ForeignKey("teams.id", ondelete="CASCADE"))
-    ip = db.Column(db.String(46))
-    provided = db.Column(db.Text)
-    type = db.Column(db.String(32))
-    date = db.Column(db.DateTime, default=datetime.datetime.utcnow)
+    user_id: Mapped[Optional[int]] = mapped_column(
+        db.Integer, db.ForeignKey("users.id", ondelete="CASCADE")
+    )
+    team_id: Mapped[Optional[int]] = mapped_column(
+        db.Integer, db.ForeignKey("teams.id", ondelete="CASCADE")
+    )
+    ip: Mapped[Optional[str]] = mapped_column(db.String(46))
+    provided: Mapped[Optional[str]] = mapped_column(db.Text)
+    type: Mapped[Optional[str]] = mapped_column(db.String(32))
+    date: Mapped[Optional[datetime.datetime]] = mapped_column(
+        db.DateTime, default=datetime.datetime.utcnow
+    )
 
     # Relationships
-    user = db.relationship("Users", foreign_keys="Submissions.user_id", lazy="select")
-    team = db.relationship("Teams", foreign_keys="Submissions.team_id", lazy="select")
-    challenge = db.relationship(
-        "Challenges", foreign_keys="Submissions.challenge_id", lazy="select"
+    user: Mapped[Optional["Users"]] = relationship(
+        foreign_keys="Submissions.user_id", lazy="select"
+    )
+    team: Mapped[Optional["Teams"]] = relationship(
+        foreign_keys="Submissions.team_id", lazy="select"
+    )
+    challenge: Mapped[Optional["Challenges"]] = relationship(
+        foreign_keys="Submissions.challenge_id", lazy="select"
     )
 
     __mapper_args__ = {"polymorphic_on": type}
@@ -951,26 +1045,30 @@ class Solves(Submissions):
         db.UniqueConstraint("challenge_id", "team_id"),
         {},
     )
-    id = db.Column(
-        None, db.ForeignKey("submissions.id", ondelete="CASCADE"), primary_key=True
+    id: Mapped[int] = mapped_column(
+        db.ForeignKey("submissions.id", ondelete="CASCADE"), primary_key=True
     )
-    challenge_id = column_property(
-        db.Column(db.Integer, db.ForeignKey("challenges.id", ondelete="CASCADE")),
+    challenge_id: Mapped[Optional[int]] = column_property(
+        mapped_column(db.Integer, db.ForeignKey("challenges.id", ondelete="CASCADE")),
         Submissions.challenge_id,
     )
-    user_id = column_property(
-        db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE")),
+    user_id: Mapped[Optional[int]] = column_property(
+        mapped_column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE")),
         Submissions.user_id,
     )
-    team_id = column_property(
-        db.Column(db.Integer, db.ForeignKey("teams.id", ondelete="CASCADE")),
+    team_id: Mapped[Optional[int]] = column_property(
+        mapped_column(db.Integer, db.ForeignKey("teams.id", ondelete="CASCADE")),
         Submissions.team_id,
     )
 
-    user = db.relationship("Users", foreign_keys="Solves.user_id", lazy="select")
-    team = db.relationship("Teams", foreign_keys="Solves.team_id", lazy="select")
-    challenge = db.relationship(
-        "Challenges", foreign_keys="Solves.challenge_id", lazy="select"
+    user: Mapped[Optional["Users"]] = relationship(
+        foreign_keys="Solves.user_id", lazy="select"
+    )
+    team: Mapped[Optional["Teams"]] = relationship(
+        foreign_keys="Solves.team_id", lazy="select"
+    )
+    challenge: Mapped[Optional["Challenges"]] = relationship(
+        foreign_keys="Solves.challenge_id", lazy="select"
     )
 
     __mapper_args__ = {"polymorphic_identity": "correct"}
@@ -994,13 +1092,19 @@ class Ratelimiteds(Submissions):
 
 class Unlocks(db.Model):
     __tablename__ = "unlocks"
-    id = db.Column(db.Integer, primary_key=True)
-    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"))
-    team_id = db.Column(db.Integer, db.ForeignKey("teams.id", ondelete="CASCADE"))
-    ip = db.Column(db.String(46))
-    target = db.Column(db.Integer)
-    date = db.Column(db.DateTime, default=datetime.datetime.utcnow)
-    type = db.Column(db.String(32))
+    id: Mapped[int] = mapped_column(db.Integer, primary_key=True)
+    user_id: Mapped[Optional[int]] = mapped_column(
+        db.Integer, db.ForeignKey("users.id", ondelete="CASCADE")
+    )
+    team_id: Mapped[Optional[int]] = mapped_column(
+        db.Integer, db.ForeignKey("teams.id", ondelete="CASCADE")
+    )
+    ip: Mapped[Optional[str]] = mapped_column(db.String(46))
+    target: Mapped[Optional[int]] = mapped_column(db.Integer)
+    date: Mapped[Optional[datetime.datetime]] = mapped_column(
+        db.DateTime, default=datetime.datetime.utcnow
+    )
+    type: Mapped[Optional[str]] = mapped_column(db.String(32))
 
     __mapper_args__ = {"polymorphic_on": type}
 
@@ -1028,15 +1132,21 @@ class SolutionUnlocks(Unlocks):
 
 class Tracking(db.Model):
     __tablename__ = "tracking"
-    id = db.Column(db.Integer, primary_key=True)
-    type = db.Column(db.String(32))
-    ip = db.Column(db.String(46))
-    user_agent = db.Column(db.String(256))
-    target = db.Column(db.Integer, nullable=True)
-    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"))
-    date = db.Column(db.DateTime, default=datetime.datetime.utcnow)
+    id: Mapped[int] = mapped_column(db.Integer, primary_key=True)
+    type: Mapped[Optional[str]] = mapped_column(db.String(32))
+    ip: Mapped[Optional[str]] = mapped_column(db.String(46))
+    user_agent: Mapped[Optional[str]] = mapped_column(db.String(256))
+    target: Mapped[Optional[int]] = mapped_column(db.Integer)
+    user_id: Mapped[Optional[int]] = mapped_column(
+        db.Integer, db.ForeignKey("users.id", ondelete="CASCADE")
+    )
+    date: Mapped[Optional[datetime.datetime]] = mapped_column(
+        db.DateTime, default=datetime.datetime.utcnow
+    )
 
-    user = db.relationship("Users", foreign_keys="Tracking.user_id", lazy="select")
+    user: Mapped[Optional["Users"]] = relationship(
+        foreign_keys="Tracking.user_id", lazy="select"
+    )
 
     __mapper_args__ = {"polymorphic_on": type}
 
@@ -1049,9 +1159,9 @@ class Tracking(db.Model):
 
 class Configs(db.Model):
     __tablename__ = "config"
-    id = db.Column(db.Integer, primary_key=True)
-    key = db.Column(db.Text)
-    value = db.Column(db.Text)
+    id: Mapped[int] = mapped_column(db.Integer, primary_key=True)
+    key: Mapped[Optional[str]] = mapped_column(db.Text)
+    value: Mapped[Optional[str]] = mapped_column(db.Text)
 
     def __init__(self, *args, **kwargs):
         super(Configs, self).__init__(**kwargs)
@@ -1059,18 +1169,24 @@ class Configs(db.Model):
 
 class Tokens(db.Model):
     __tablename__ = "tokens"
-    id = db.Column(db.Integer, primary_key=True)
-    type = db.Column(db.String(32))
-    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"))
-    created = db.Column(db.DateTime, default=datetime.datetime.utcnow)
-    expiration = db.Column(
+    id: Mapped[int] = mapped_column(db.Integer, primary_key=True)
+    type: Mapped[Optional[str]] = mapped_column(db.String(32))
+    user_id: Mapped[Optional[int]] = mapped_column(
+        db.Integer, db.ForeignKey("users.id", ondelete="CASCADE")
+    )
+    created: Mapped[Optional[datetime.datetime]] = mapped_column(
+        db.DateTime, default=datetime.datetime.utcnow
+    )
+    expiration: Mapped[Optional[datetime.datetime]] = mapped_column(
         db.DateTime,
         default=lambda: datetime.datetime.utcnow() + datetime.timedelta(days=30),
     )
-    description = db.Column(db.Text)
-    value = db.Column(db.String(128), unique=True)
+    description: Mapped[Optional[str]] = mapped_column(db.Text)
+    value: Mapped[Optional[str]] = mapped_column(db.String(128), unique=True)
 
-    user = db.relationship("Users", foreign_keys="Tokens.user_id", lazy="select")
+    user: Mapped[Optional["Users"]] = relationship(
+        foreign_keys="Tokens.user_id", lazy="select"
+    )
 
     __mapper_args__ = {"polymorphic_on": type}
 
@@ -1087,12 +1203,18 @@ class UserTokens(Tokens):
 
 class Comments(db.Model):
     __tablename__ = "comments"
-    id = db.Column(db.Integer, primary_key=True)
-    type = db.Column(db.String(80), default="standard")
-    content = db.Column(db.Text)
-    date = db.Column(db.DateTime, default=datetime.datetime.utcnow)
-    author_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"))
-    author = db.relationship("Users", foreign_keys="Comments.author_id", lazy="select")
+    id: Mapped[int] = mapped_column(db.Integer, primary_key=True)
+    type: Mapped[Optional[str]] = mapped_column(db.String(80), default="standard")
+    content: Mapped[Optional[str]] = mapped_column(db.Text)
+    date: Mapped[Optional[datetime.datetime]] = mapped_column(
+        db.DateTime, default=datetime.datetime.utcnow
+    )
+    author_id: Mapped[Optional[int]] = mapped_column(
+        db.Integer, db.ForeignKey("users.id", ondelete="CASCADE")
+    )
+    author: Mapped[Optional["Users"]] = relationship(
+        foreign_keys="Comments.author_id", lazy="select"
+    )
 
     @property
     def html(self):
@@ -1106,36 +1228,44 @@ class Comments(db.Model):
 
 class ChallengeComments(Comments):
     __mapper_args__ = {"polymorphic_identity": "challenge"}
-    challenge_id = db.Column(
+    challenge_id: Mapped[Optional[int]] = mapped_column(
         db.Integer, db.ForeignKey("challenges.id", ondelete="CASCADE")
     )
+
+    challenge: Mapped[Optional["Challenges"]] = relationship(back_populates="comments")
 
 
 class UserComments(Comments):
     __mapper_args__ = {"polymorphic_identity": "user"}
-    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"))
+    user_id: Mapped[Optional[int]] = mapped_column(
+        db.Integer, db.ForeignKey("users.id", ondelete="CASCADE")
+    )
 
 
 class TeamComments(Comments):
     __mapper_args__ = {"polymorphic_identity": "team"}
-    team_id = db.Column(db.Integer, db.ForeignKey("teams.id", ondelete="CASCADE"))
+    team_id: Mapped[Optional[int]] = mapped_column(
+        db.Integer, db.ForeignKey("teams.id", ondelete="CASCADE")
+    )
 
 
 class PageComments(Comments):
     __mapper_args__ = {"polymorphic_identity": "page"}
-    page_id = db.Column(db.Integer, db.ForeignKey("pages.id", ondelete="CASCADE"))
+    page_id: Mapped[Optional[int]] = mapped_column(
+        db.Integer, db.ForeignKey("pages.id", ondelete="CASCADE")
+    )
 
 
 class Fields(db.Model):
     __tablename__ = "fields"
-    id = db.Column(db.Integer, primary_key=True)
-    name = db.Column(db.Text)
-    type = db.Column(db.String(80), default="standard")
-    field_type = db.Column(db.String(80))
-    description = db.Column(db.Text)
-    required = db.Column(db.Boolean, default=False)
-    public = db.Column(db.Boolean, default=False)
-    editable = db.Column(db.Boolean, default=False)
+    id: Mapped[int] = mapped_column(db.Integer, primary_key=True)
+    name: Mapped[Optional[str]] = mapped_column(db.Text)
+    type: Mapped[Optional[str]] = mapped_column(db.String(80), default="standard")
+    field_type: Mapped[Optional[str]] = mapped_column(db.String(80))
+    description: Mapped[Optional[str]] = mapped_column(db.Text)
+    required: Mapped[Optional[bool]] = mapped_column(db.Boolean, default=False)
+    public: Mapped[Optional[bool]] = mapped_column(db.Boolean, default=False)
+    editable: Mapped[Optional[bool]] = mapped_column(db.Boolean, default=False)
 
     __mapper_args__ = {"polymorphic_identity": "standard", "polymorphic_on": type}
 
@@ -1150,13 +1280,15 @@ class TeamFields(Fields):
 
 class FieldEntries(db.Model):
     __tablename__ = "field_entries"
-    id = db.Column(db.Integer, primary_key=True)
-    type = db.Column(db.String(80), default="standard")
-    value = db.Column(db.JSON)
-    field_id = db.Column(db.Integer, db.ForeignKey("fields.id", ondelete="CASCADE"))
+    id: Mapped[int] = mapped_column(db.Integer, primary_key=True)
+    type: Mapped[Optional[str]] = mapped_column(db.String(80), default="standard")
+    value: Mapped[Optional[Any]] = mapped_column(db.JSON)
+    field_id: Mapped[Optional[int]] = mapped_column(
+        db.Integer, db.ForeignKey("fields.id", ondelete="CASCADE")
+    )
 
-    field = db.relationship(
-        "Fields", foreign_keys="FieldEntries.field_id", lazy="joined"
+    field: Mapped[Optional["Fields"]] = relationship(
+        foreign_keys="FieldEntries.field_id", lazy="joined"
     )
 
     __mapper_args__ = {"polymorphic_identity": "standard", "polymorphic_on": type}
@@ -1172,46 +1304,48 @@ class FieldEntries(db.Model):
 
 class UserFieldEntries(FieldEntries):
     __mapper_args__ = {"polymorphic_identity": "user"}
-    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"))
-    user = db.relationship(
-        "Users", foreign_keys="UserFieldEntries.user_id", back_populates="field_entries"
+    user_id: Mapped[Optional[int]] = mapped_column(
+        db.Integer, db.ForeignKey("users.id", ondelete="CASCADE")
+    )
+    user: Mapped[Optional["Users"]] = relationship(
+        foreign_keys="UserFieldEntries.user_id", back_populates="field_entries"
     )
 
 
 class TeamFieldEntries(FieldEntries):
     __mapper_args__ = {"polymorphic_identity": "team"}
-    team_id = db.Column(db.Integer, db.ForeignKey("teams.id", ondelete="CASCADE"))
-    team = db.relationship(
-        "Teams", foreign_keys="TeamFieldEntries.team_id", back_populates="field_entries"
+    team_id: Mapped[Optional[int]] = mapped_column(
+        db.Integer, db.ForeignKey("teams.id", ondelete="CASCADE")
+    )
+    team: Mapped[Optional["Teams"]] = relationship(
+        foreign_keys="TeamFieldEntries.team_id", back_populates="field_entries"
     )
 
 
 class Brackets(db.Model):
     __tablename__ = "brackets"
-    id = db.Column(db.Integer, primary_key=True)
-    name = db.Column(db.String(255))
-    description = db.Column(db.Text)
-    type = db.Column(db.String(80))
+    id: Mapped[int] = mapped_column(db.Integer, primary_key=True)
+    name: Mapped[Optional[str]] = mapped_column(db.String(255))
+    description: Mapped[Optional[str]] = mapped_column(db.Text)
+    type: Mapped[Optional[str]] = mapped_column(db.String(80))
 
 
 class Audiences(db.Model):
     __tablename__ = "audiences"
-    id = db.Column(db.Integer, primary_key=True)
-    name = db.Column(db.String(80), nullable=False)
-    description = db.Column(db.Text)
+    id: Mapped[int] = mapped_column(db.Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(db.String(80))
+    description: Mapped[Optional[str]] = mapped_column(db.Text)
     # Discriminator reserved so a future v2 can fold brackets into audiences
     # (e.g. type="bracket") without a schema migration.
-    type = db.Column(db.String(80), nullable=False, default="standard")
+    type: Mapped[str] = mapped_column(db.String(80), default="standard")
 
-    modules = db.relationship(
-        "Modules",
+    modules: Mapped[list["Modules"]] = relationship(
         secondary="module_audience_access",
         lazy="select",
         viewonly=True,
         back_populates="audiences",
     )
-    members = db.relationship(
-        "AudienceMembers",
+    members: Mapped[list["AudienceMembers"]] = relationship(
         lazy="select",
         back_populates="audience",
         cascade="all, delete-orphan",
@@ -1225,7 +1359,11 @@ class Audiences(db.Model):
 
     @property
     def size(self):
-        return AudienceMembers.query.filter_by(audience_id=self.id).count()
+        return db.session.scalar(
+            select(func.count())
+            .select_from(AudienceMembers)
+            .where(AudienceMembers.audience_id == self.id)
+        )
 
     def __repr__(self):
         return "<Audience %r>" % self.name
@@ -1233,25 +1371,26 @@ class Audiences(db.Model):
 
 class AudienceMembers(db.Model):
     __tablename__ = "audience_members"
-    id = db.Column(db.Integer, primary_key=True)
-    audience_id = db.Column(
-        db.Integer, db.ForeignKey("audiences.id", ondelete="CASCADE"), nullable=False
+    id: Mapped[int] = mapped_column(db.Integer, primary_key=True)
+    audience_id: Mapped[int] = mapped_column(
+        db.Integer, db.ForeignKey("audiences.id", ondelete="CASCADE")
     )
-    user_id = db.Column(
-        db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=True
+    user_id: Mapped[Optional[int]] = mapped_column(
+        db.Integer, db.ForeignKey("users.id", ondelete="CASCADE")
     )
-    team_id = db.Column(
-        db.Integer, db.ForeignKey("teams.id", ondelete="CASCADE"), nullable=True
+    team_id: Mapped[Optional[int]] = mapped_column(
+        db.Integer, db.ForeignKey("teams.id", ondelete="CASCADE")
     )
 
-    audience = db.relationship(
-        "Audiences",
-        foreign_keys=[audience_id],
-        lazy="select",
-        back_populates="members",
+    audience: Mapped[Optional["Audiences"]] = relationship(
+        foreign_keys=[audience_id], lazy="select", back_populates="members"
     )
-    user = db.relationship("Users", foreign_keys=[user_id], lazy="select")
-    team = db.relationship("Teams", foreign_keys=[team_id], lazy="select")
+    user: Mapped[Optional["Users"]] = relationship(
+        foreign_keys=[user_id], lazy="select"
+    )
+    team: Mapped[Optional["Teams"]] = relationship(
+        foreign_keys=[team_id], lazy="select"
+    )
 
     @hybrid_property
     def account_id(self):
@@ -1271,18 +1410,14 @@ class AudienceMembers(db.Model):
 
 class Modules(db.Model):
     __tablename__ = "modules"
-    id = db.Column(db.Integer, primary_key=True)
-    name = db.Column(db.String(80), nullable=False)
-    description = db.Column(db.Text)
+    id: Mapped[int] = mapped_column(db.Integer, primary_key=True)
+    name: Mapped[str] = mapped_column(db.String(80))
+    description: Mapped[Optional[str]] = mapped_column(db.Text)
 
-    challenges = db.relationship(
-        "Challenges",
-        secondary="module_challenges",
-        lazy="select",
-        back_populates="modules",
+    challenges: Mapped[list["Challenges"]] = relationship(
+        secondary="module_challenges", lazy="select", back_populates="modules"
     )
-    audiences = db.relationship(
-        "Audiences",
+    audiences: Mapped[list["Audiences"]] = relationship(
         secondary="module_audience_access",
         lazy="select",
         viewonly=True,
@@ -1298,16 +1433,20 @@ class Modules(db.Model):
 
 class ModuleAudienceAccess(db.Model):
     __tablename__ = "module_audience_access"
-    id = db.Column(db.Integer, primary_key=True)
-    module_id = db.Column(
-        db.Integer, db.ForeignKey("modules.id", ondelete="CASCADE"), nullable=False
+    id: Mapped[int] = mapped_column(db.Integer, primary_key=True)
+    module_id: Mapped[int] = mapped_column(
+        db.Integer, db.ForeignKey("modules.id", ondelete="CASCADE")
     )
-    audience_id = db.Column(
-        db.Integer, db.ForeignKey("audiences.id", ondelete="CASCADE"), nullable=False
+    audience_id: Mapped[int] = mapped_column(
+        db.Integer, db.ForeignKey("audiences.id", ondelete="CASCADE")
     )
 
-    module = db.relationship("Modules", foreign_keys=[module_id], lazy="select")
-    audience = db.relationship("Audiences", foreign_keys=[audience_id], lazy="select")
+    module: Mapped[Optional["Modules"]] = relationship(
+        foreign_keys=[module_id], lazy="select"
+    )
+    audience: Mapped[Optional["Audiences"]] = relationship(
+        foreign_keys=[audience_id], lazy="select"
+    )
 
     __table_args__ = (
         db.UniqueConstraint("module_id", "audience_id", name="uq_module_audience"),
@@ -1316,12 +1455,12 @@ class ModuleAudienceAccess(db.Model):
 
 class ModuleChallenges(db.Model):
     __tablename__ = "module_challenges"
-    id = db.Column(db.Integer, primary_key=True)
-    module_id = db.Column(
-        db.Integer, db.ForeignKey("modules.id", ondelete="CASCADE"), nullable=False
+    id: Mapped[int] = mapped_column(db.Integer, primary_key=True)
+    module_id: Mapped[int] = mapped_column(
+        db.Integer, db.ForeignKey("modules.id", ondelete="CASCADE")
     )
-    challenge_id = db.Column(
-        db.Integer, db.ForeignKey("challenges.id", ondelete="CASCADE"), nullable=False
+    challenge_id: Mapped[int] = mapped_column(
+        db.Integer, db.ForeignKey("challenges.id", ondelete="CASCADE")
     )
 
     __table_args__ = (
@@ -1331,16 +1470,23 @@ class ModuleChallenges(db.Model):
 
 class Ratings(db.Model):
     __tablename__ = "ratings"
-    id = db.Column(db.Integer, primary_key=True)
-    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"))
-    challenge_id = db.Column(
+    id: Mapped[int] = mapped_column(db.Integer, primary_key=True)
+    user_id: Mapped[Optional[int]] = mapped_column(
+        db.Integer, db.ForeignKey("users.id", ondelete="CASCADE")
+    )
+    challenge_id: Mapped[Optional[int]] = mapped_column(
         db.Integer, db.ForeignKey("challenges.id", ondelete="CASCADE")
     )
-    value = db.Column(db.Integer)
-    review = db.Column(db.String(2000), nullable=True)
-    date = db.Column(db.DateTime, default=datetime.datetime.utcnow)
+    value: Mapped[Optional[int]] = mapped_column(db.Integer)
+    review: Mapped[Optional[str]] = mapped_column(db.String(2000))
+    date: Mapped[Optional[datetime.datetime]] = mapped_column(
+        db.DateTime, default=datetime.datetime.utcnow
+    )
 
-    user = db.relationship("Users", foreign_keys="Ratings.user_id", lazy="select")
+    user: Mapped[Optional["Users"]] = relationship(
+        foreign_keys="Ratings.user_id", lazy="select"
+    )
+    challenge: Mapped[Optional["Challenges"]] = relationship(back_populates="ratings")
 
     # Ensure one rating per user per challenge
     __table_args__ = (db.UniqueConstraint("user_id", "challenge_id"),)
