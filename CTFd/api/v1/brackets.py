@@ -1,6 +1,7 @@
 from flask import request
 from flask_restx import Namespace, Resource
 from marshmallow import ValidationError
+from sqlalchemy import select
 
 from CTFd.api.v1.helpers.request import validate_args
 from CTFd.constants import RawEnum
@@ -35,7 +36,9 @@ class BracketList(Resource):
         field = str(query_args.pop("field", None))
         filters = build_model_filters(model=Brackets, query=q, field=field)
 
-        brackets = Brackets.query.filter_by(**query_args).filter(*filters).all()
+        brackets = db.session.scalars(
+            select(Brackets).filter_by(**query_args).where(*filters)
+        ).all()
         schema = BracketSchema(many=True)
         response = schema.dump(brackets)
         return {"success": True, "data": response}
@@ -62,7 +65,7 @@ class BracketList(Resource):
 class Bracket(Resource):
     @admins_only
     def patch(self, bracket_id):
-        bracket = Brackets.query.filter_by(id=bracket_id).first_or_404()
+        bracket = db.first_or_404(select(Brackets).filter_by(id=bracket_id))
         schema = BracketSchema()
 
         req = request.get_json()
@@ -81,7 +84,7 @@ class Bracket(Resource):
 
     @admins_only
     def delete(self, bracket_id):
-        bracket = Brackets.query.filter_by(id=bracket_id).first_or_404()
+        bracket = db.first_or_404(select(Brackets).filter_by(id=bracket_id))
         db.session.delete(bracket)
         db.session.commit()
         db.session.close()

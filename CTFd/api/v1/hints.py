@@ -3,6 +3,7 @@ from typing import List
 from flask import abort, request
 from flask_restx import Namespace, Resource
 from marshmallow import ValidationError
+from sqlalchemy import select
 
 from CTFd.api.v1.helpers.request import validate_args
 from CTFd.api.v1.helpers.schemas import sqlalchemy_to_pydantic
@@ -71,7 +72,9 @@ class HintList(Resource):
         field = str(query_args.pop("field", None))
         filters = build_model_filters(model=Hints, query=q, field=field)
 
-        hints = Hints.query.filter_by(**query_args).filter(*filters).all()
+        hints = db.session.scalars(
+            select(Hints).filter_by(**query_args).where(*filters)
+        ).all()
         response = HintSchema(many=True, view="locked").dump(hints)
 
         return {"success": True, "data": response}
@@ -118,7 +121,7 @@ class Hint(Resource):
         },
     )
     def get(self, hint_id):
-        hint = Hints.query.filter_by(id=hint_id).first_or_404()
+        hint = db.first_or_404(select(Hints).filter_by(id=hint_id))
         # If the user isn't an admin we should respect the challenge visibility
         if is_admin() is False:
             if hint.challenge.state == "hidden":
@@ -157,11 +160,13 @@ class Hint(Resource):
             requirements = hint.prerequisites
 
             # Get the IDs of all hints that the user has unlocked
-            all_unlocks = HintUnlocks.query.filter_by(account_id=user.account_id).all()
+            all_unlocks = db.session.scalars(
+                select(HintUnlocks).filter_by(account_id=user.account_id)
+            ).all()
             unlock_ids = {unlock.target for unlock in all_unlocks}
 
             # Filter out hint IDs that don't exist
-            all_hint_ids = {h.id for h in Hints.query.with_entities(Hints.id).all()}
+            all_hint_ids = set(db.session.scalars(select(Hints.id)))
             prereqs = set(requirements).intersection(all_hint_ids)
 
             # If the user has the necessary unlocks or is admin we should allow them to view
@@ -184,8 +189,10 @@ class Hint(Resource):
                     )
 
         view = "locked"
-        unlocked = HintUnlocks.query.filter_by(
-            account_id=user.account_id, target=hint.id
+        unlocked = db.session.scalars(
+            select(HintUnlocks)
+            .filter_by(account_id=user.account_id, target=hint.id)
+            .limit(1)
         ).first()
         if unlocked:
             view = "unlocked"
@@ -210,7 +217,7 @@ class Hint(Resource):
         },
     )
     def patch(self, hint_id):
-        hint = Hints.query.filter_by(id=hint_id).first_or_404()
+        hint = db.first_or_404(select(Hints).filter_by(id=hint_id))
         req = request.get_json()
 
         schema = HintSchema(view="admin")
@@ -232,7 +239,7 @@ class Hint(Resource):
         responses={200: ("Success", "APISimpleSuccessResponse")},
     )
     def delete(self, hint_id):
-        hint = Hints.query.filter_by(id=hint_id).first_or_404()
+        hint = db.first_or_404(select(Hints).filter_by(id=hint_id))
         db.session.delete(hint)
         db.session.commit()
         db.session.close()

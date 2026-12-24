@@ -1,6 +1,7 @@
 from flask import request
 from flask_restx import Namespace, Resource
 from marshmallow import ValidationError
+from sqlalchemy import select
 
 from CTFd.api.v1.helpers.request import validate_args
 from CTFd.cache import clear_accessible_module_ids
@@ -38,12 +39,12 @@ class AudienceList(Resource):
         field = str(query_args.pop("field", None))
         filters = build_model_filters(model=Audiences, query=q, field=field)
 
-        audiences = (
-            Audiences.query.filter_by(**query_args)
-            .filter(*filters)
+        audiences = db.session.scalars(
+            select(Audiences)
+            .filter_by(**query_args)
+            .where(*filters)
             .order_by(Audiences.id.asc())
-            .all()
-        )
+        ).all()
         schema = AudienceSchema(many=True)
         response = schema.dump(audiences)
         return {"success": True, "data": response}
@@ -70,14 +71,14 @@ class AudienceList(Resource):
 class Audience(Resource):
     @admins_only
     def get(self, audience_id):
-        audience = Audiences.query.filter_by(id=audience_id).first_or_404()
+        audience = db.first_or_404(select(Audiences).filter_by(id=audience_id))
         schema = AudienceSchema()
         response = schema.dump(audience)
         return {"success": True, "data": response}
 
     @admins_only
     def patch(self, audience_id):
-        audience = Audiences.query.filter_by(id=audience_id).first_or_404()
+        audience = db.first_or_404(select(Audiences).filter_by(id=audience_id))
         schema = AudienceSchema()
 
         req = request.get_json()
@@ -93,7 +94,7 @@ class Audience(Resource):
 
     @admins_only
     def delete(self, audience_id):
-        audience = Audiences.query.filter_by(id=audience_id).first_or_404()
+        audience = db.first_or_404(select(Audiences).filter_by(id=audience_id))
         db.session.delete(audience)
         db.session.commit()
         clear_accessible_module_ids()
@@ -105,15 +106,17 @@ class Audience(Resource):
 class AudienceMemberList(Resource):
     @admins_only
     def get(self, audience_id):
-        Audiences.query.filter_by(id=audience_id).first_or_404()
-        members = AudienceMembers.query.filter_by(audience_id=audience_id).all()
+        db.first_or_404(select(Audiences).filter_by(id=audience_id))
+        members = db.session.scalars(
+            select(AudienceMembers).filter_by(audience_id=audience_id)
+        ).all()
         schema = AudienceMemberSchema(many=True)
         response = schema.dump(members)
         return {"success": True, "data": response}
 
     @admins_only
     def post(self, audience_id):
-        Audiences.query.filter_by(id=audience_id).first_or_404()
+        db.first_or_404(select(Audiences).filter_by(id=audience_id))
         req = request.get_json() or {}
         req["audience_id"] = audience_id
         if not req.get("user_id") and not req.get("team_id"):
@@ -122,10 +125,14 @@ class AudienceMemberList(Resource):
                 "errors": {"": ["Either user_id or team_id is required"]},
             }, 400
 
-        member = AudienceMembers.query.filter_by(
-            audience_id=audience_id,
-            user_id=req.get("user_id"),
-            team_id=req.get("team_id"),
+        member = db.session.scalars(
+            select(AudienceMembers)
+            .filter_by(
+                audience_id=audience_id,
+                user_id=req.get("user_id"),
+                team_id=req.get("team_id"),
+            )
+            .limit(1)
         ).first()
         if member:
             return {
@@ -153,9 +160,9 @@ class AudienceMemberList(Resource):
 class AudienceMember(Resource):
     @admins_only
     def delete(self, audience_id, member_id):
-        member = AudienceMembers.query.filter_by(
-            id=member_id, audience_id=audience_id
-        ).first_or_404()
+        member = db.first_or_404(
+            select(AudienceMembers).filter_by(id=member_id, audience_id=audience_id)
+        )
         db.session.delete(member)
         db.session.commit()
         clear_accessible_module_ids()

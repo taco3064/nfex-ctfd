@@ -3,6 +3,7 @@ from typing import List
 from flask import request
 from flask_restx import Namespace, Resource
 from marshmallow import ValidationError
+from sqlalchemy import select
 
 from CTFd.api.v1.helpers.request import validate_args
 from CTFd.api.v1.helpers.schemas import sqlalchemy_to_pydantic
@@ -64,7 +65,9 @@ class TopicList(Resource):
         field = str(query_args.pop("field", None))
         filters = build_model_filters(model=Topics, query=q, field=field)
 
-        topics = Topics.query.filter_by(**query_args).filter(*filters).all()
+        topics = db.session.scalars(
+            select(Topics).filter_by(**query_args).where(*filters)
+        ).all()
         schema = TopicSchema(many=True)
         response = schema.dump(topics)
 
@@ -86,7 +89,9 @@ class TopicList(Resource):
         value = req.get("value")
 
         if value:
-            topic = Topics.query.filter_by(value=value).first()
+            topic = db.session.scalars(
+                select(Topics).filter_by(value=value).limit(1)
+            ).first()
             if topic is None:
                 schema = TopicSchema()
                 try:
@@ -99,7 +104,7 @@ class TopicList(Resource):
                 db.session.commit()
         else:
             topic_id = req.get("topic_id")
-            topic = Topics.query.filter_by(id=topic_id).first_or_404()
+            topic = db.first_or_404(select(Topics).filter_by(id=topic_id))
 
         req["topic_id"] = topic.id
         topic_type = req.get("type")
@@ -135,7 +140,7 @@ class TopicList(Resource):
         else:
             return {"success": False}, 400
 
-        topic = Model.query.filter_by(id=target_id).first_or_404()
+        topic = db.first_or_404(select(Model).filter_by(id=target_id))
         db.session.delete(topic)
         db.session.commit()
         db.session.close()
@@ -157,7 +162,7 @@ class Topic(Resource):
         },
     )
     def get(self, topic_id):
-        topic = Topics.query.filter_by(id=topic_id).first_or_404()
+        topic = db.first_or_404(select(Topics).filter_by(id=topic_id))
         response = TopicSchema().dump(topic)
 
         return {"success": True, "data": response}
@@ -168,7 +173,7 @@ class Topic(Resource):
         responses={200: ("Success", "APISimpleSuccessResponse")},
     )
     def delete(self, topic_id):
-        topic = Topics.query.filter_by(id=topic_id).first_or_404()
+        topic = db.first_or_404(select(Topics).filter_by(id=topic_id))
         db.session.delete(topic)
         db.session.commit()
         db.session.close()

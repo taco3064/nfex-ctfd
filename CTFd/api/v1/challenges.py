@@ -5,6 +5,7 @@ from typing import List  # noqa: I001
 from flask import abort, render_template, request, session, url_for
 from flask_restx import Namespace, Resource
 from marshmallow import ValidationError
+from sqlalchemy import func, select
 from sqlalchemy.sql import and_
 
 from CTFd.api.v1.helpers.request import validate_args
@@ -210,9 +211,7 @@ class ChallengeList(Resource):
         response = []
 
         # Gather all challenge IDs so that we can determine invalid challenge prereqs
-        all_challenge_ids = {
-            c.id for c in Challenges.query.with_entities(Challenges.id).all()
-        }
+        all_challenge_ids = set(db.session.scalars(select(Challenges.id)))
         for challenge in chal_q:
             if challenge.requirements:
                 requirements = challenge.requirements.get("prerequisites", [])
@@ -357,12 +356,16 @@ class Challenge(Resource):
     )
     def get(self, challenge_id):
         if is_admin():
-            chal = Challenges.query.filter(Challenges.id == challenge_id).first_or_404()
+            chal = db.first_or_404(
+                select(Challenges).where(Challenges.id == challenge_id)
+            )
         else:
-            chal = Challenges.query.filter(
-                Challenges.id == challenge_id,
-                and_(Challenges.state != "hidden", Challenges.state != "locked"),
-            ).first_or_404()
+            chal = db.first_or_404(
+                select(Challenges).where(
+                    Challenges.id == challenge_id,
+                    and_(Challenges.state != "hidden", Challenges.state != "locked"),
+                )
+            )
             if not can_access_challenge(chal, get_current_user()):
                 abort(404)
 
@@ -381,22 +384,19 @@ class Challenge(Resource):
             requirements = chal.requirements.get("prerequisites", [])
             anonymize = chal.requirements.get("anonymize")
             # Gather all challenge IDs so that we can determine invalid challenge prereqs
-            all_challenge_ids = {
-                c.id for c in Challenges.query.with_entities(Challenges.id).all()
-            }
+            all_challenge_ids = set(db.session.scalars(select(Challenges.id)))
             if challenges_visible():
                 user = get_current_user()
                 if user:
-                    solve_ids = (
-                        Solves.query.with_entities(Solves.challenge_id)
+                    solve_ids = db.session.scalars(
+                        select(Solves.challenge_id)
                         .filter_by(account_id=user.account_id)
                         .order_by(Solves.challenge_id.asc())
-                        .all()
-                    )
+                    ).all()
                 else:
                     # We need to handle the case where a user is viewing challenges anonymously
                     solve_ids = []
-                solve_ids = {value for (value,) in solve_ids}
+                solve_ids = set(solve_ids)
                 prereqs = set(requirements).intersection(all_challenge_ids)
                 if solve_ids >= prereqs or is_admin():
                     pass
@@ -458,8 +458,10 @@ class Challenge(Resource):
 
             unlocked_hints = {
                 u.target
-                for u in HintUnlocks.query.filter_by(
-                    type="hints", account_id=user.account_id
+                for u in db.session.scalars(
+                    select(HintUnlocks).filter_by(
+                        type="hints", account_id=user.account_id
+                    )
                 )
             }
             files = []
@@ -475,7 +477,9 @@ class Challenge(Resource):
         else:
             files = [url_for("views.files", path=f.location) for f in chal.files]
 
-        for hint in Hints.query.filter_by(challenge_id=chal.id).all():
+        for hint in db.session.scalars(
+            select(Hints).filter_by(challenge_id=chal.id)
+        ).all():
             if hint.id in unlocked_hints or ctf_ended():
                 hints.append(
                     {
@@ -507,11 +511,13 @@ class Challenge(Resource):
 
         if authed():
             # Get current attempts for the user
-            attempts_query = Submissions.query.filter_by(
-                account_id=user.account_id, challenge_id=challenge_id
+            attempts_query = (
+                select(func.count())
+                .select_from(Submissions)
+                .filter_by(account_id=user.account_id, challenge_id=challenge_id)
             )
             # Don't consider discarded or ratelimited attempts
-            attempts_query = attempts_query.filter(
+            attempts_query = attempts_query.where(
                 Submissions.type != "discard", Submissions.type != "ratelimited"
             )
             max_attempts_behavior = get_config("max_attempts_behavior", "lockout")
@@ -520,12 +526,12 @@ class Challenge(Resource):
                 timeout_delta = datetime.utcnow() - timedelta(
                     seconds=max_attempts_timeout
                 )
-                attempts_query = attempts_query.filter(
-                    Submissions.date >= timeout_delta
-                )
-            attempts = attempts_query.count()
-            rating = Ratings.query.filter_by(
-                user_id=user.id, challenge_id=challenge_id
+                attempts_query = attempts_query.where(Submissions.date >= timeout_delta)
+            attempts = db.session.scalar(attempts_query)
+            rating = db.session.scalars(
+                select(Ratings)
+                .filter_by(user_id=user.id, challenge_id=challenge_id)
+                .limit(1)
             ).first()
             if rating:
                 rating = {
@@ -596,8 +602,12 @@ class Challenge(Resource):
         if (
             authed() is True
             and is_admin() is False
-            and Tracking.query.filter_by(
-                type="challenges.open", user_id=session["id"], target=challenge_id
+            and db.session.scalars(
+                select(Tracking)
+                .filter_by(
+                    type="challenges.open", user_id=session["id"], target=challenge_id
+                )
+                .limit(1)
             ).first()
             is None
         ):
@@ -635,7 +645,7 @@ class Challenge(Resource):
         except ValidationError as err:
             return {"success": False, "errors": err.messages}, 400
 
-        challenge = Challenges.query.filter_by(id=challenge_id).first_or_404()
+        challenge = db.first_or_404(select(Challenges).filter_by(id=challenge_id))
         challenge_class = get_chal_class(challenge.type)
 
         try:
@@ -656,7 +666,7 @@ class Challenge(Resource):
         responses={200: ("Success", "APISimpleSuccessResponse")},
     )
     def delete(self, challenge_id):
-        challenge = Challenges.query.filter_by(id=challenge_id).first_or_404()
+        challenge = db.first_or_404(select(Challenges).filter_by(id=challenge_id))
         chal_class = get_chal_class(challenge.type)
         chal_class.delete(challenge)
 
@@ -685,7 +695,9 @@ class ChallengeAttempt(Resource):
         if current_user.is_admin():
             preview = request.args.get("preview", False)
             if preview:
-                challenge = Challenges.query.filter_by(id=challenge_id).first_or_404()
+                challenge = db.first_or_404(
+                    select(Challenges).filter_by(id=challenge_id)
+                )
                 chal_class = get_chal_class(challenge.type)
                 response = chal_class.attempt(challenge, request)
                 # TODO: CTFd 4.0 We should remove the tuple strategy for Challenge plugins in favor of ChallengeResponse
@@ -723,7 +735,7 @@ class ChallengeAttempt(Resource):
         if config.is_teams_mode() and team is None:
             abort(403)
 
-        challenge = Challenges.query.filter_by(id=challenge_id).first_or_404()
+        challenge = db.first_or_404(select(Challenges).filter_by(id=challenge_id))
 
         if challenge.state == "hidden":
             abort(404)
@@ -736,17 +748,15 @@ class ChallengeAttempt(Resource):
 
         if challenge.requirements:
             requirements = challenge.requirements.get("prerequisites", [])
-            solve_ids = (
-                Solves.query.with_entities(Solves.challenge_id)
-                .filter_by(account_id=user.account_id)
-                .order_by(Solves.challenge_id.asc())
-                .all()
+            solve_ids = set(
+                db.session.scalars(
+                    select(Solves.challenge_id)
+                    .filter_by(account_id=user.account_id)
+                    .order_by(Solves.challenge_id.asc())
+                )
             )
-            solve_ids = {solve_id for (solve_id,) in solve_ids}
             # Gather all challenge IDs so that we can determine invalid challenge prereqs
-            all_challenge_ids = {
-                c.id for c in Challenges.query.with_entities(Challenges.id).all()
-            }
+            all_challenge_ids = set(db.session.scalars(select(Challenges.id)))
             prereqs = set(requirements).intersection(all_challenge_ids)
             if solve_ids >= prereqs:
                 pass
@@ -818,9 +828,13 @@ class ChallengeAttempt(Resource):
                     )
                     fails = len(max_attempts_recent_fails)
                 else:  # Use lockout behavior
-                    fails = Fails.query.filter_by(
-                        account_id=user.account_id, challenge_id=challenge_id
-                    ).count()
+                    fails = db.session.scalar(
+                        select(func.count())
+                        .select_from(Fails)
+                        .filter_by(
+                            account_id=user.account_id, challenge_id=challenge_id
+                        )
+                    )
 
                 if fails >= max_tries or recent_attempt_count_check >= max_tries:
                     if max_attempts_behavior == "timeout":
@@ -889,8 +903,10 @@ class ChallengeAttempt(Resource):
             # Attempt already reserved above; set the expiration as we will process it
             cache.expire(acc_kpm_key, time_delay)
 
-            solves = Solves.query.filter_by(
-                account_id=user.account_id, challenge_id=challenge_id
+            solves = db.session.scalars(
+                select(Solves)
+                .filter_by(account_id=user.account_id, challenge_id=challenge_id)
+                .limit(1)
             ).first()
 
             # Challenge not solved yet
@@ -1011,15 +1027,16 @@ class ChallengeAttempt(Resource):
                                 timeout_delta = datetime.utcnow() - timedelta(
                                     seconds=max_attempts_timeout
                                 )
-                                most_recent_fail = (
-                                    Fails.query.filter_by(
+                                most_recent_fail = db.session.scalars(
+                                    select(Fails)
+                                    .filter_by(
                                         account_id=user.account_id,
                                         challenge_id=challenge_id,
                                     )
-                                    .filter(Fails.date >= timeout_delta)
+                                    .where(Fails.date >= timeout_delta)
                                     .order_by(Fails.id.asc())
-                                    .first()
-                                )
+                                    .limit(1)
+                                ).first()
                                 if most_recent_fail:
                                     time_since_fail = (
                                         datetime.utcnow() - most_recent_fail.date
@@ -1084,7 +1101,7 @@ class ChallengeSolves(Resource):
     @require_verified_emails
     def get(self, challenge_id):
         response = []
-        challenge = Challenges.query.filter_by(id=challenge_id).first_or_404()
+        challenge = db.first_or_404(select(Challenges).filter_by(id=challenge_id))
 
         # TODO: Need a generic challenge visibility call.
         # However, it should be stated that a solve on a gated challenge is not considered private.
@@ -1114,8 +1131,8 @@ class ChallengeFiles(Resource):
     def get(self, challenge_id):
         response = []
 
-        challenge_files = ChallengeFilesModel.query.filter_by(
-            challenge_id=challenge_id
+        challenge_files = db.session.scalars(
+            select(ChallengeFilesModel).filter_by(challenge_id=challenge_id)
         ).all()
 
         for f in challenge_files:
@@ -1136,7 +1153,9 @@ class ChallengeTags(Resource):
     def get(self, challenge_id):
         response = []
 
-        tags = Tags.query.filter_by(challenge_id=challenge_id).all()
+        tags = db.session.scalars(
+            select(Tags).filter_by(challenge_id=challenge_id)
+        ).all()
 
         for t in tags:
             response.append(
@@ -1151,7 +1170,9 @@ class ChallengeTopics(Resource):
     def get(self, challenge_id):
         response = []
 
-        topics = ChallengeTopicsModel.query.filter_by(challenge_id=challenge_id).all()
+        topics = db.session.scalars(
+            select(ChallengeTopicsModel).filter_by(challenge_id=challenge_id)
+        ).all()
 
         for t in topics:
             response.append(
@@ -1169,7 +1190,9 @@ class ChallengeTopics(Resource):
 class ChallengeHints(Resource):
     @admins_only
     def get(self, challenge_id):
-        hints = Hints.query.filter_by(challenge_id=challenge_id).all()
+        hints = db.session.scalars(
+            select(Hints).filter_by(challenge_id=challenge_id)
+        ).all()
         schema = HintSchema(many=True)
         response = schema.dump(hints)
 
@@ -1180,7 +1203,9 @@ class ChallengeHints(Resource):
 class ChallengeFlags(Resource):
     @admins_only
     def get(self, challenge_id):
-        flags = Flags.query.filter_by(challenge_id=challenge_id).all()
+        flags = db.session.scalars(
+            select(Flags).filter_by(challenge_id=challenge_id)
+        ).all()
         schema = FlagSchema(many=True)
         response = schema.dump(flags)
 
@@ -1191,7 +1216,7 @@ class ChallengeFlags(Resource):
 class ChallengeRequirements(Resource):
     @admins_only
     def get(self, challenge_id):
-        challenge = Challenges.query.filter_by(id=challenge_id).first_or_404()
+        challenge = db.first_or_404(select(Challenges).filter_by(id=challenge_id))
         return {"success": True, "data": challenge.requirements}
 
 
@@ -1204,12 +1229,14 @@ class ChallengeRatings(Resource):
         page = int(request.args.get("page", 1))
 
         # Get paginated ratings with user information
-        ratings_query = Ratings.query.filter(
-            Ratings.challenge_id == challenge_id
-        ).order_by(Ratings.id.desc())
+        ratings_query = (
+            select(Ratings)
+            .where(Ratings.challenge_id == challenge_id)
+            .order_by(Ratings.id.desc())
+        )
 
-        paginated_ratings = ratings_query.paginate(
-            page=page, max_per_page=50, error_out=False
+        paginated_ratings = db.paginate(
+            ratings_query, page=page, max_per_page=50, error_out=False
         )
 
         # Use schema to serialize the ratings data
@@ -1251,7 +1278,7 @@ class ChallengeRatings(Resource):
             abort(403)
 
         user = get_current_user()
-        challenge = Challenges.query.filter_by(id=challenge_id).first_or_404()
+        challenge = db.first_or_404(select(Challenges).filter_by(id=challenge_id))
 
         # Check if challenge is visible to the user
         if challenge.state == "hidden" and not is_admin():
@@ -1300,8 +1327,10 @@ class ChallengeRatings(Resource):
             }, 400
 
         # Find existing rating or create new one
-        rating = Ratings.query.filter_by(
-            user_id=user.id, challenge_id=challenge_id
+        rating = db.session.scalars(
+            select(Ratings)
+            .filter_by(user_id=user.id, challenge_id=challenge_id)
+            .limit(1)
         ).first()
 
         if rating:
@@ -1344,7 +1373,7 @@ class ChallengeSolution(Resource):
     @authed_only
     @require_verified_emails
     def get(self, challenge_id):
-        challenge = Challenges.query.filter_by(id=challenge_id).first_or_404()
+        challenge = db.first_or_404(select(Challenges).filter_by(id=challenge_id))
 
         # Check if challenge is visible to the user
         if challenge.state == "hidden" and not is_admin():

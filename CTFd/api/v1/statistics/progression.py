@@ -1,5 +1,6 @@
 from flask import url_for
 from flask_restx import Resource
+from sqlalchemy import select
 
 from CTFd.api.v1.statistics import statistics_namespace
 from CTFd.models import Brackets, Challenges, Fails, Solves, Teams, Tracking, Users, db
@@ -19,8 +20,9 @@ class ProgressionMatrix(Resource):
         account_scores = get_standings(count=100, admin=True)
 
         # Get all visible challenges ordered by position, value, category
-        all_challenges = (
-            Challenges.query.filter(Challenges.state == "visible")
+        all_challenges = db.session.scalars(
+            select(Challenges)
+            .where(Challenges.state == "visible")
             .order_by(
                 (
                     Challenges.position == 0
@@ -29,55 +31,52 @@ class ProgressionMatrix(Resource):
                 Challenges.value,
                 Challenges.category,
             )
-            .all()
-        )
+        ).all()
 
         top_account_ids = [account.account_id for account in account_scores]
 
         account_solves = {}
         if top_account_ids:
-            solve_matrix_data = (
-                db.session.query(
+            solve_matrix_data = db.session.execute(
+                select(
                     Solves.account_id,
                     Solves.challenge_id,
                 )
                 .join(Challenges, Challenges.id == Solves.challenge_id)
                 .join(Model, Model.id == Solves.account_id)
-                .filter(
+                .where(
                     Solves.account_id.in_(top_account_ids),
                     Model.banned == False,
                     Model.hidden == False,
                     Challenges.state == "visible",
                 )
-                .all()
-            )
+            ).all()
 
-            attempt_matrix_data = (
-                db.session.query(
+            attempt_matrix_data = db.session.execute(
+                select(
                     Fails.account_id,
                     Fails.challenge_id,
                 )
                 .join(Challenges, Challenges.id == Fails.challenge_id)
                 .join(Model, Model.id == Fails.account_id)
-                .filter(
+                .where(
                     Fails.account_id.in_(top_account_ids),
                     Model.banned == False,
                     Model.hidden == False,
                     Challenges.state == "visible",
                 )
-                .all()
-            )
+            ).all()
 
             if user_mode == "teams":
-                opens_matrix_data = (
-                    db.session.query(
+                opens_matrix_data = db.session.execute(
+                    select(
                         Teams.id.label("account_id"),
                         Tracking.target.label("challenge_id"),
                     )
                     .join(Users, Users.id == Tracking.user_id)
                     .join(Teams, Teams.id == Users.team_id)
                     .join(Challenges, Challenges.id == Tracking.target)
-                    .filter(
+                    .where(
                         Teams.id.in_(top_account_ids),
                         Users.banned == False,
                         Users.hidden == False,
@@ -88,17 +87,16 @@ class ProgressionMatrix(Resource):
                         Tracking.type == "challenges.open",
                     )
                     .distinct()
-                    .all()
-                )
+                ).all()
             else:
-                opens_matrix_data = (
-                    db.session.query(
+                opens_matrix_data = db.session.execute(
+                    select(
                         Tracking.user_id.label("account_id"),
                         Tracking.target.label("challenge_id"),
                     )
                     .join(Users, Users.id == Tracking.user_id)
                     .join(Challenges, Challenges.id == Tracking.target)
-                    .filter(
+                    .where(
                         Tracking.user_id.in_(top_account_ids),
                         Users.banned == False,
                         Users.hidden == False,
@@ -107,8 +105,7 @@ class ProgressionMatrix(Resource):
                         Tracking.type == "challenges.open",
                     )
                     .distinct()
-                    .all()
-                )
+                ).all()
 
             for account in account_scores:
                 account_solves[account.account_id] = {
@@ -189,7 +186,7 @@ class ProgressionMatrix(Resource):
                 "description": bracket.description,
                 "type": bracket.type,
             }
-            for bracket in Brackets.query.all()
+            for bracket in db.session.scalars(select(Brackets)).all()
         ]
 
         db.session.close()

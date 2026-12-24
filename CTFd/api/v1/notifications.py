@@ -3,6 +3,7 @@ from typing import List
 from flask import current_app, make_response, request
 from flask_restx import Namespace, Resource
 from marshmallow import ValidationError
+from sqlalchemy import func, select
 
 from CTFd.api.v1.helpers.request import validate_args
 from CTFd.api.v1.helpers.schemas import sqlalchemy_to_pydantic
@@ -74,9 +75,9 @@ class NotificantionList(Resource):
         if since_id:
             filters.append((Notifications.id > since_id))
 
-        notifications = (
-            Notifications.query.filter_by(**query_args).filter(*filters).all()
-        )
+        notifications = db.session.scalars(
+            select(Notifications).filter_by(**query_args).where(*filters)
+        ).all()
         schema = NotificationSchema(many=True)
         result = schema.dump(notifications)
         return {"success": True, "data": result}
@@ -109,8 +110,11 @@ class NotificantionList(Resource):
         if since_id:
             filters.append((Notifications.id > since_id))
 
-        notification_count = (
-            Notifications.query.filter_by(**query_args).filter(*filters).count()
+        notification_count = db.session.scalar(
+            select(func.count())
+            .select_from(Notifications)
+            .filter_by(**query_args)
+            .where(*filters)
         )
         response = make_response()
         response.headers["Result-Count"] = notification_count
@@ -166,7 +170,7 @@ class Notification(Resource):
         },
     )
     def get(self, notification_id):
-        notif = Notifications.query.filter_by(id=notification_id).first_or_404()
+        notif = db.first_or_404(select(Notifications).filter_by(id=notification_id))
         schema = NotificationSchema()
         response = schema.dump(notif)
 
@@ -178,7 +182,7 @@ class Notification(Resource):
         responses={200: ("Success", "APISimpleSuccessResponse")},
     )
     def delete(self, notification_id):
-        notif = Notifications.query.filter_by(id=notification_id).first_or_404()
+        notif = db.first_or_404(select(Notifications).filter_by(id=notification_id))
         db.session.delete(notif)
         db.session.commit()
         db.session.close()

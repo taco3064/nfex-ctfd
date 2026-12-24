@@ -1,6 +1,7 @@
 from collections import defaultdict
 
 from flask_restx import Resource
+from sqlalchemy import func, select
 
 from CTFd.api.v1.statistics import statistics_namespace
 from CTFd.models import Challenges, db
@@ -12,13 +13,17 @@ from CTFd.utils.scores import get_standings
 class ScoresDistribution(Resource):
     @admins_only
     def get(self):
-        challenge_count = Challenges.query.count() or 1
+        challenge_count = (
+            db.session.scalar(select(func.count()).select_from(Challenges)) or 1
+        )
         total_points = (
-            Challenges.query.with_entities(db.func.sum(Challenges.value).label("sum"))
-            .filter_by(state="visible")
-            .first()
-            .sum
-        ) or 0
+            db.session.scalar(
+                select(func.sum(Challenges.value).label("sum")).filter_by(
+                    state="visible"
+                )
+            )
+            or 0
+        )
         # Convert Decimal() to int in some database backends for Python 2
         total_points = int(total_points)
 

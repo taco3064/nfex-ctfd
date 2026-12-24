@@ -3,6 +3,7 @@ from typing import List
 from flask import abort, request, session
 from flask_restx import Namespace, Resource
 from marshmallow import ValidationError
+from sqlalchemy import delete, select
 
 from CTFd.api.v1.helpers.request import validate_args
 from CTFd.api.v1.helpers.schemas import sqlalchemy_to_pydantic
@@ -112,16 +113,20 @@ class TeamList(Resource):
         filters = build_model_filters(model=Teams, query=q, field=field)
 
         if is_admin() and request.args.get("view") == "admin":
-            teams = (
-                Teams.query.filter_by(**query_args)
-                .filter(*filters)
-                .paginate(per_page=50, max_per_page=100, error_out=False)
+            teams = db.paginate(
+                select(Teams).filter_by(**query_args).where(*filters),
+                per_page=50,
+                max_per_page=100,
+                error_out=False,
             )
         else:
-            teams = (
-                Teams.query.filter_by(hidden=False, banned=False, **query_args)
-                .filter(*filters)
-                .paginate(per_page=50, max_per_page=100, error_out=False)
+            teams = db.paginate(
+                select(Teams)
+                .filter_by(hidden=False, banned=False, **query_args)
+                .where(*filters),
+                per_page=50,
+                max_per_page=100,
+                error_out=False,
             )
 
         user_type = get_current_user_type(fallback="user")
@@ -220,7 +225,7 @@ class TeamPublic(Resource):
         },
     )
     def patch(self, team_id):
-        team = Teams.query.filter_by(id=team_id).first_or_404()
+        team = db.first_or_404(select(Teams).filter_by(id=team_id))
         data = request.get_json()
         data["id"] = team_id
 
@@ -248,7 +253,7 @@ class TeamPublic(Resource):
         responses={200: ("Success", "APISimpleSuccessResponse")},
     )
     def delete(self, team_id):
-        team = Teams.query.filter_by(id=team_id).first_or_404()
+        team = db.first_or_404(select(Teams).filter_by(id=team_id))
         team_id = team.id
 
         for member in team.members:
@@ -365,8 +370,10 @@ class TeamPrivate(Resource):
                 team.solves != [],
                 team.fails != [],
                 team.awards != [],
-                Submissions.query.filter_by(team_id=team.id).all() != [],
-                Unlocks.query.filter_by(team_id=team.id).all() != [],
+                db.session.scalars(select(Submissions).filter_by(team_id=team.id)).all()
+                != [],
+                db.session.scalars(select(Unlocks).filter_by(team_id=team.id)).all()
+                != [],
             ]
         )
 
@@ -429,7 +436,7 @@ class TeamMembers(Resource):
 
     @admins_only
     def get(self, team_id):
-        team = Teams.query.filter_by(id=team_id).first_or_404()
+        team = db.first_or_404(select(Teams).filter_by(id=team_id))
 
         view = "admin" if is_admin() else "user"
         schema = TeamSchema(view=view)
@@ -441,7 +448,7 @@ class TeamMembers(Resource):
 
     @admins_only
     def post(self, team_id):
-        team = Teams.query.filter_by(id=team_id).first_or_404()
+        team = db.first_or_404(select(Teams).filter_by(id=team_id))
 
         # Generate an invite code if no user or body is specified
         if len(request.data) == 0:
@@ -451,7 +458,7 @@ class TeamMembers(Resource):
 
         data = request.get_json()
         user_id = data.get("user_id")
-        user = Users.query.filter_by(id=user_id).first_or_404()
+        user = db.first_or_404(select(Users).filter_by(id=user_id))
         if user.team_id is None:
             team.members.append(user)
             db.session.commit()
@@ -474,19 +481,19 @@ class TeamMembers(Resource):
 
     @admins_only
     def delete(self, team_id):
-        team = Teams.query.filter_by(id=team_id).first_or_404()
+        team = db.first_or_404(select(Teams).filter_by(id=team_id))
 
         data = request.get_json()
         user_id = data["user_id"]
-        user = Users.query.filter_by(id=user_id).first_or_404()
+        user = db.first_or_404(select(Users).filter_by(id=user_id))
 
         if user.team_id == team.id:
             team.members.remove(user)
 
             # Remove information that links the user to the team
-            Submissions.query.filter_by(user_id=user.id).delete()
-            Awards.query.filter_by(user_id=user.id).delete()
-            Unlocks.query.filter_by(user_id=user.id).delete()
+            db.session.execute(delete(Submissions).filter_by(user_id=user.id))
+            db.session.execute(delete(Awards).filter_by(user_id=user.id))
+            db.session.execute(delete(Unlocks).filter_by(user_id=user.id))
 
             db.session.commit()
         else:
@@ -574,7 +581,7 @@ class TeamPublicSolves(Resource):
     @check_account_visibility
     @check_score_visibility
     def get(self, team_id):
-        team = Teams.query.filter_by(id=team_id).first_or_404()
+        team = db.first_or_404(select(Teams).filter_by(id=team_id))
 
         if (team.banned or team.hidden) and is_admin() is False:
             abort(404)
@@ -596,7 +603,7 @@ class TeamPublicFails(Resource):
     @check_account_visibility
     @check_score_visibility
     def get(self, team_id):
-        team = Teams.query.filter_by(id=team_id).first_or_404()
+        team = db.first_or_404(select(Teams).filter_by(id=team_id))
 
         if (team.banned or team.hidden) and is_admin() is False:
             abort(404)
@@ -627,7 +634,7 @@ class TeamPublicAwards(Resource):
     @check_account_visibility
     @check_score_visibility
     def get(self, team_id):
-        team = Teams.query.filter_by(id=team_id).first_or_404()
+        team = db.first_or_404(select(Teams).filter_by(id=team_id))
 
         if (team.banned or team.hidden) and is_admin() is False:
             abort(404)

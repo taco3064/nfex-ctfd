@@ -3,6 +3,7 @@ from typing import List
 from flask import abort, request
 from flask_restx import Namespace, Resource
 from marshmallow import ValidationError
+from sqlalchemy import select
 
 from CTFd.api.v1.helpers.request import validate_args
 from CTFd.api.v1.helpers.schemas import sqlalchemy_to_pydantic
@@ -90,7 +91,9 @@ class UnlockList(Resource):
         field = str(query_args.pop("field", None))
         filters = build_model_filters(model=Unlocks, query=q, field=field)
 
-        unlocks = Unlocks.query.filter_by(**query_args).filter(*filters).all()
+        unlocks = db.session.scalars(
+            select(Unlocks).filter_by(**query_args).where(*filters)
+        ).all()
         schema = UnlockSchema()
         response = schema.dump(unlocks)
 
@@ -141,7 +144,7 @@ class UnlockList(Resource):
                 },
                 400,
             )
-        target = Model.query.filter_by(id=req["target"]).first_or_404()
+        target = db.first_or_404(select(Model).filter_by(id=req["target"]))
         challenge = getattr(target, "challenge", None)
 
         if not is_admin() and challenge is not None:
@@ -153,9 +156,7 @@ class UnlockList(Resource):
 
             if challenge.requirements:
                 requirements = challenge.requirements.get("prerequisites", [])
-                all_challenge_ids = {
-                    c.id for c in Challenges.query.with_entities(Challenges.id).all()
-                }
+                all_challenge_ids = set(db.session.scalars(select(Challenges.id)))
                 prereqs = set(requirements).intersection(all_challenge_ids)
                 if not get_solve_ids_for_user_id(user_id=user.id) >= prereqs:
                     abort(403)
@@ -184,13 +185,11 @@ class UnlockList(Resource):
                 if not is_admin() and target.prerequisites:
                     unlock_ids = {
                         u.target
-                        for u in HintUnlocks.query.filter_by(
-                            account_id=user.account_id
+                        for u in db.session.scalars(
+                            select(HintUnlocks).filter_by(account_id=user.account_id)
                         ).all()
                     }
-                    all_hint_ids = {
-                        h.id for h in Hints.query.with_entities(Hints.id).all()
-                    }
+                    all_hint_ids = set(db.session.scalars(select(Hints.id)))
                     prereqs = set(target.prerequisites).intersection(all_hint_ids)
                     if not unlock_ids >= prereqs:
                         abort(403)
@@ -219,10 +218,14 @@ class UnlockList(Resource):
 
                 # Search for an existing unlock that matches the target and type
                 # And matches either the requesting user id or the requesting team id
-                existing = Unlocks.query.filter(
-                    Unlocks.target == req["target"],
-                    Unlocks.type == req["type"],
-                    Unlocks.account_id == user.account_id,
+                existing = db.session.scalars(
+                    select(Unlocks)
+                    .where(
+                        Unlocks.target == req["target"],
+                        Unlocks.type == req["type"],
+                        Unlocks.account_id == user.account_id,
+                    )
+                    .limit(1)
                 ).first()
                 if existing:
                     return (
@@ -279,10 +282,14 @@ class UnlockList(Resource):
 
                 # Search for an existing unlock that matches the target and type
                 # And matches either the requesting user id or the requesting team id
-                existing = Unlocks.query.filter(
-                    Unlocks.target == req["target"],
-                    Unlocks.type == req["type"],
-                    Unlocks.account_id == user.account_id,
+                existing = db.session.scalars(
+                    select(Unlocks)
+                    .where(
+                        Unlocks.target == req["target"],
+                        Unlocks.type == req["type"],
+                        Unlocks.account_id == user.account_id,
+                    )
+                    .limit(1)
                 ).first()
                 if existing:
                     return (
