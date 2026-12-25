@@ -1,4 +1,3 @@
-import datetime
 import os
 
 from flask import session
@@ -8,6 +7,7 @@ from CTFd.cache import clear_user_session
 from CTFd.exceptions import UserNotFoundException, UserTokenExpiredException
 from CTFd.models import Users, UserTokens, db
 from CTFd.utils import get_app_config
+from CTFd.utils.dates import utcnow
 from CTFd.utils.encoding import hexencode
 from CTFd.utils.security.csrf import generate_nonce
 from CTFd.utils.security.signing import hmac
@@ -99,7 +99,7 @@ def lookup_user_token(token):
         select(UserTokens).filter_by(value=token).limit(1)
     ).first()
     if token:
-        if datetime.datetime.utcnow() >= token.expiration:
+        if utcnow() >= token.expiration:
             raise UserTokenExpiredException
         return token.user
     else:

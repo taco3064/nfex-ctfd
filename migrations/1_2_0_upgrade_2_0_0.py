@@ -1,12 +1,9 @@
-from __future__ import print_function
-
 import os
 import sys
 
 import dataset
 
 from CTFd import config, create_app
-from CTFd.utils import string_types
 from CTFd.utils.migrations import drop_database, get_database_url
 
 # This is important to allow access to the CTFd application factory
@@ -16,7 +13,7 @@ sys.path.append(os.getcwd())
 def cast_bool(value):
     if value and value.isdigit():
         return int(value)
-    elif value and isinstance(value, string_types):
+    elif value and isinstance(value, str):
         if value.lower() == "true":
             return True
         elif value.lower() == "false":

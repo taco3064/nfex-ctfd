@@ -26,6 +26,23 @@ class Base(DeclarativeBase):
 db = SQLAlchemy(model_class=Base)
 ma = Marshmallow()
 
+# Bound when this module loads, so that a frozen clock does not change the date
+# of a saved record. S3 link signing freezes the clock of the whole process, and
+# a solve saved at that moment must still get the real time
+_real_now = datetime.datetime.now
+
+
+def _column_now():
+    # The database stores UTC times without a zone
+    return _real_now(datetime.UTC).replace(tzinfo=None)
+
+
+def _token_expiration():
+    # Unlike the other date defaults, this one follows a frozen clock
+    from CTFd.utils.dates import utcnow
+
+    return utcnow() + datetime.timedelta(days=30)
+
 
 def get_class_by_tablename(tablename):
     """Return class reference mapped to table.
@@ -72,7 +89,7 @@ class Notifications(db.Model):
     title: Mapped[Optional[str]] = mapped_column(db.Text)
     content: Mapped[Optional[str]] = mapped_column(db.Text)
     date: Mapped[Optional[datetime.datetime]] = mapped_column(
-        db.DateTime, default=datetime.datetime.utcnow
+        db.DateTime, default=_column_now
     )
     user_id: Mapped[Optional[int]] = mapped_column(
         db.Integer, db.ForeignKey("users.id")
@@ -96,7 +113,7 @@ class Notifications(db.Model):
         return markup(build_markdown(self.content))
 
     def __init__(self, *args, **kwargs):
-        super(Notifications, self).__init__(**kwargs)
+        super().__init__(**kwargs)
 
 
 class Pages(db.Model):
@@ -125,7 +142,7 @@ class Pages(db.Model):
             return build_markdown(self.content)
 
     def __init__(self, *args, **kwargs):
-        super(Pages, self).__init__(**kwargs)
+        super().__init__(**kwargs)
 
     def __repr__(self):
         return "<Pages {0}>".format(self.route)
@@ -230,7 +247,7 @@ class Challenges(db.Model):
         ).all()
 
     def __init__(self, *args, **kwargs):
-        super(Challenges, self).__init__(**kwargs)
+        super().__init__(**kwargs)
 
     def __repr__(self):
         return "<Challenge %r>" % self.name
@@ -278,7 +295,7 @@ class Hints(db.Model):
         return []
 
     def __init__(self, *args, **kwargs):
-        super(Hints, self).__init__(**kwargs)
+        super().__init__(**kwargs)
 
     def __repr__(self):
         return "<Hint %r>" % self.content
@@ -297,7 +314,7 @@ class Awards(db.Model):
     name: Mapped[Optional[str]] = mapped_column(db.String(80))
     description: Mapped[Optional[str]] = mapped_column(db.Text)
     date: Mapped[Optional[datetime.datetime]] = mapped_column(
-        db.DateTime, default=datetime.datetime.utcnow
+        db.DateTime, default=_column_now
     )
     value: Mapped[Optional[int]] = mapped_column(db.Integer)
     category: Mapped[Optional[str]] = mapped_column(db.String(80))
@@ -324,7 +341,7 @@ class Awards(db.Model):
             return self.user_id
 
     def __init__(self, *args, **kwargs):
-        super(Awards, self).__init__(**kwargs)
+        super().__init__(**kwargs)
 
     def __repr__(self):
         return "<Award %r>" % self.name
@@ -341,7 +358,7 @@ class Tags(db.Model):
     challenge: Mapped[Optional["Challenges"]] = relationship(back_populates="tags")
 
     def __init__(self, *args, **kwargs):
-        super(Tags, self).__init__(**kwargs)
+        super().__init__(**kwargs)
 
 
 class Topics(db.Model):
@@ -350,7 +367,7 @@ class Topics(db.Model):
     value: Mapped[Optional[str]] = mapped_column(db.String(255), unique=True)
 
     def __init__(self, *args, **kwargs):
-        super(Topics, self).__init__(**kwargs)
+        super().__init__(**kwargs)
 
 
 class ChallengeTopics(db.Model):
@@ -369,7 +386,7 @@ class ChallengeTopics(db.Model):
     challenge: Mapped[Optional["Challenges"]] = relationship(back_populates="topics")
 
     def __init__(self, *args, **kwargs):
-        super(ChallengeTopics, self).__init__(**kwargs)
+        super().__init__(**kwargs)
 
 
 class Solutions(db.Model):
@@ -391,7 +408,7 @@ class Solutions(db.Model):
         return markup(build_markdown(self.content))
 
     def __init__(self, *args, **kwargs):
-        super(Solutions, self).__init__(**kwargs)
+        super().__init__(**kwargs)
 
     def __repr__(self):
         return "<Solution %r>" % self.id
@@ -407,7 +424,7 @@ class Files(db.Model):
     __mapper_args__ = {"polymorphic_identity": "standard", "polymorphic_on": type}
 
     def __init__(self, *args, **kwargs):
-        super(Files, self).__init__(**kwargs)
+        super().__init__(**kwargs)
 
     def __repr__(self):
         return "<File type={type} location={location}>".format(
@@ -424,7 +441,7 @@ class ChallengeFiles(Files):
     challenge: Mapped[Optional["Challenges"]] = relationship(back_populates="files")
 
     def __init__(self, *args, **kwargs):
-        super(ChallengeFiles, self).__init__(**kwargs)
+        super().__init__(**kwargs)
 
 
 class PageFiles(Files):
@@ -436,7 +453,7 @@ class PageFiles(Files):
     page: Mapped[Optional["Pages"]] = relationship(back_populates="files")
 
     def __init__(self, *args, **kwargs):
-        super(PageFiles, self).__init__(**kwargs)
+        super().__init__(**kwargs)
 
 
 class SolutionFiles(Files):
@@ -460,7 +477,7 @@ class Flags(db.Model):
     challenge: Mapped[Optional["Challenges"]] = relationship(back_populates="flags")
 
     def __init__(self, *args, **kwargs):
-        super(Flags, self).__init__(**kwargs)
+        super().__init__(**kwargs)
 
     def __repr__(self):
         return "<Flag {0} for challenge {1}>".format(self.content, self.challenge_id)
@@ -510,13 +527,13 @@ class Users(db.Model):
     )
 
     created: Mapped[Optional[datetime.datetime]] = mapped_column(
-        db.DateTime, default=datetime.datetime.utcnow
+        db.DateTime, default=_column_now
     )
 
     __mapper_args__ = {"polymorphic_identity": "user", "polymorphic_on": type}
 
     def __init__(self, **kwargs):
-        super(Users, self).__init__(**kwargs)
+        super().__init__(**kwargs)
 
     @validates("password")
     def validate_password(self, key, plaintext):
@@ -611,42 +628,47 @@ class Users(db.Model):
 
     def get_solves(self, admin=False):
         from CTFd.utils import get_config
+        from CTFd.utils.dates import unix_time_to_utc
 
         solves = (
             select(Solves).where(Solves.user_id == self.id).order_by(Solves.date.desc())
         )
         freeze = get_config("freeze")
         if freeze and admin is False:
-            dt = datetime.datetime.utcfromtimestamp(freeze)
+            dt = unix_time_to_utc(freeze)
             solves = solves.where(Solves.date < dt)
         return db.session.scalars(solves).all()
 
     def get_fails(self, admin=False):
         from CTFd.utils import get_config
+        from CTFd.utils.dates import unix_time_to_utc
 
         fails = (
             select(Fails).where(Fails.user_id == self.id).order_by(Fails.date.desc())
         )
         freeze = get_config("freeze")
         if freeze and admin is False:
-            dt = datetime.datetime.utcfromtimestamp(freeze)
+            dt = unix_time_to_utc(freeze)
             fails = fails.where(Fails.date < dt)
         return db.session.scalars(fails).all()
 
     def get_awards(self, admin=False):
         from CTFd.utils import get_config
+        from CTFd.utils.dates import unix_time_to_utc
 
         awards = (
             select(Awards).where(Awards.user_id == self.id).order_by(Awards.date.desc())
         )
         freeze = get_config("freeze")
         if freeze and admin is False:
-            dt = datetime.datetime.utcfromtimestamp(freeze)
+            dt = unix_time_to_utc(freeze)
             awards = awards.where(Awards.date < dt)
         return db.session.scalars(awards).all()
 
     @cache.memoize()
     def get_score(self, admin=False):
+        from CTFd.utils.dates import unix_time_to_utc
+
         score = db.func.sum(Challenges.value).label("score")
         user = (
             select(Solves.user_id, score)
@@ -665,7 +687,7 @@ class Users(db.Model):
             ).first()
             if freeze and freeze.value:
                 freeze = int(freeze.value)
-                freeze = datetime.datetime.utcfromtimestamp(freeze)
+                freeze = unix_time_to_utc(freeze)
                 user = user.where(Solves.date < freeze)
                 award = award.where(Awards.date < freeze)
 
@@ -751,11 +773,11 @@ class Teams(db.Model):
     )
 
     created: Mapped[Optional[datetime.datetime]] = mapped_column(
-        db.DateTime, default=datetime.datetime.utcnow
+        db.DateTime, default=_column_now
     )
 
     def __init__(self, **kwargs):
-        super(Teams, self).__init__(**kwargs)
+        super().__init__(**kwargs)
 
     @validates("password")
     def validate_password(self, key, plaintext):
@@ -891,6 +913,7 @@ class Teams(db.Model):
 
     def get_solves(self, admin=False):
         from CTFd.utils import get_config
+        from CTFd.utils.dates import unix_time_to_utc
 
         member_ids = [member.id for member in self.members]
 
@@ -902,13 +925,14 @@ class Teams(db.Model):
 
         freeze = get_config("freeze")
         if freeze and admin is False:
-            dt = datetime.datetime.utcfromtimestamp(freeze)
+            dt = unix_time_to_utc(freeze)
             solves = solves.where(Solves.date < dt)
 
         return db.session.scalars(solves).all()
 
     def get_fails(self, admin=False):
         from CTFd.utils import get_config
+        from CTFd.utils.dates import unix_time_to_utc
 
         member_ids = [member.id for member in self.members]
 
@@ -920,13 +944,14 @@ class Teams(db.Model):
 
         freeze = get_config("freeze")
         if freeze and admin is False:
-            dt = datetime.datetime.utcfromtimestamp(freeze)
+            dt = unix_time_to_utc(freeze)
             fails = fails.where(Fails.date < dt)
 
         return db.session.scalars(fails).all()
 
     def get_awards(self, admin=False):
         from CTFd.utils import get_config
+        from CTFd.utils.dates import unix_time_to_utc
 
         member_ids = [member.id for member in self.members]
 
@@ -938,7 +963,7 @@ class Teams(db.Model):
 
         freeze = get_config("freeze")
         if freeze and admin is False:
-            dt = datetime.datetime.utcfromtimestamp(freeze)
+            dt = unix_time_to_utc(freeze)
             awards = awards.where(Awards.date < dt)
 
         return db.session.scalars(awards).all()
@@ -989,7 +1014,7 @@ class Submissions(db.Model):
     provided: Mapped[Optional[str]] = mapped_column(db.Text)
     type: Mapped[Optional[str]] = mapped_column(db.String(32))
     date: Mapped[Optional[datetime.datetime]] = mapped_column(
-        db.DateTime, default=datetime.datetime.utcnow
+        db.DateTime, default=_column_now
     )
 
     # Relationships
@@ -1101,7 +1126,7 @@ class Unlocks(db.Model):
     ip: Mapped[Optional[str]] = mapped_column(db.String(46))
     target: Mapped[Optional[int]] = mapped_column(db.Integer)
     date: Mapped[Optional[datetime.datetime]] = mapped_column(
-        db.DateTime, default=datetime.datetime.utcnow
+        db.DateTime, default=_column_now
     )
     type: Mapped[Optional[str]] = mapped_column(db.String(32))
 
@@ -1141,7 +1166,7 @@ class Tracking(db.Model):
         db.Integer, db.ForeignKey("users.id", ondelete="CASCADE")
     )
     date: Mapped[Optional[datetime.datetime]] = mapped_column(
-        db.DateTime, default=datetime.datetime.utcnow
+        db.DateTime, default=_column_now
     )
 
     user: Mapped[Optional["Users"]] = relationship(
@@ -1149,7 +1174,7 @@ class Tracking(db.Model):
     )
 
     def __init__(self, *args, **kwargs):
-        super(Tracking, self).__init__(**kwargs)
+        super().__init__(**kwargs)
 
     def __repr__(self):
         return "<Tracking %r>" % self.ip
@@ -1162,7 +1187,7 @@ class Configs(db.Model):
     value: Mapped[Optional[str]] = mapped_column(db.Text)
 
     def __init__(self, *args, **kwargs):
-        super(Configs, self).__init__(**kwargs)
+        super().__init__(**kwargs)
 
 
 class Tokens(db.Model):
@@ -1173,11 +1198,11 @@ class Tokens(db.Model):
         db.Integer, db.ForeignKey("users.id", ondelete="CASCADE")
     )
     created: Mapped[Optional[datetime.datetime]] = mapped_column(
-        db.DateTime, default=datetime.datetime.utcnow
+        db.DateTime, default=_column_now
     )
     expiration: Mapped[Optional[datetime.datetime]] = mapped_column(
         db.DateTime,
-        default=lambda: datetime.datetime.utcnow() + datetime.timedelta(days=30),
+        default=_token_expiration,
     )
     description: Mapped[Optional[str]] = mapped_column(db.Text)
     value: Mapped[Optional[str]] = mapped_column(db.String(128), unique=True)
@@ -1189,7 +1214,7 @@ class Tokens(db.Model):
     __mapper_args__ = {"polymorphic_on": type}
 
     def __init__(self, *args, **kwargs):
-        super(Tokens, self).__init__(**kwargs)
+        super().__init__(**kwargs)
 
     def __repr__(self):
         return "<Token %r>" % self.id
@@ -1205,7 +1230,7 @@ class Comments(db.Model):
     type: Mapped[Optional[str]] = mapped_column(db.String(80), default="standard")
     content: Mapped[Optional[str]] = mapped_column(db.Text)
     date: Mapped[Optional[datetime.datetime]] = mapped_column(
-        db.DateTime, default=datetime.datetime.utcnow
+        db.DateTime, default=_column_now
     )
     author_id: Mapped[Optional[int]] = mapped_column(
         db.Integer, db.ForeignKey("users.id", ondelete="CASCADE")
@@ -1353,7 +1378,7 @@ class Audiences(db.Model):
     __mapper_args__ = {"polymorphic_identity": "standard", "polymorphic_on": type}
 
     def __init__(self, *args, **kwargs):
-        super(Audiences, self).__init__(**kwargs)
+        super().__init__(**kwargs)
 
     @property
     def size(self):
@@ -1423,7 +1448,7 @@ class Modules(db.Model):
     )
 
     def __init__(self, *args, **kwargs):
-        super(Modules, self).__init__(**kwargs)
+        super().__init__(**kwargs)
 
     def __repr__(self):
         return "<Module %r>" % self.name
@@ -1478,7 +1503,7 @@ class Ratings(db.Model):
     value: Mapped[Optional[int]] = mapped_column(db.Integer)
     review: Mapped[Optional[str]] = mapped_column(db.String(2000))
     date: Mapped[Optional[datetime.datetime]] = mapped_column(
-        db.DateTime, default=datetime.datetime.utcnow
+        db.DateTime, default=_column_now
     )
 
     user: Mapped[Optional["Users"]] = relationship(
@@ -1490,7 +1515,7 @@ class Ratings(db.Model):
     __table_args__ = (db.UniqueConstraint("user_id", "challenge_id"),)
 
     def __init__(self, *args, **kwargs):
-        super(Ratings, self).__init__(**kwargs)
+        super().__init__(**kwargs)
 
     def __repr__(self):
         return "<Rating user_id={} challenge_id={} value={}>".format(

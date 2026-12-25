@@ -1,5 +1,4 @@
 #!/usr/bin/env python
-# -*- coding: utf-8 -*-
 
 from CTFd.utils import get_config
 from CTFd.utils.security.csrf import generate_nonce

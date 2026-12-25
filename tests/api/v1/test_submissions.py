@@ -1,11 +1,10 @@
 #!/usr/bin/env python
-# -*- coding: utf-8 -*-
 
-import datetime
 
 from sqlalchemy import func, select
 
 from CTFd.models import Discards, Fails, Partials, Solves
+from CTFd.utils.dates import utcnow
 from tests.helpers import (
     create_ctfd,
     destroy_ctfd,
@@ -203,7 +202,7 @@ def test_api_submission_patch_incorrect():
             ip="127.0.0.1",
             provided="partialkey",
         )
-        partial.date = datetime.datetime.utcnow()
+        partial.date = utcnow()
         app.db.session.add(partial)
         app.db.session.commit()
         assert app.db.session.scalar(select(func.count()).select_from(Partials)) == 1
@@ -231,7 +230,7 @@ def test_api_submission_patch_incorrect_from_discard():
             ip="127.0.0.1",
             provided="discardedkey",
         )
-        discard.date = datetime.datetime.utcnow()
+        discard.date = utcnow()
         app.db.session.add(discard)
         app.db.session.commit()
         assert app.db.session.scalar(select(func.count()).select_from(Discards)) == 1

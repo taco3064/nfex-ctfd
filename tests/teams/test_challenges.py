@@ -1,5 +1,4 @@
 #!/usr/bin/env python
-# -*- coding: utf-8 -*-
 
 from CTFd.utils import set_config
 from CTFd.utils.scores import get_standings

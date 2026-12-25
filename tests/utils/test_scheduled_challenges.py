@@ -3,6 +3,7 @@ import datetime
 from sqlalchemy import func, select
 
 from CTFd.models import SolutionFiles, Unlocks
+from CTFd.utils.dates import utcnow
 from tests.helpers import (
     create_ctfd,
     destroy_ctfd,
@@ -16,7 +17,7 @@ from tests.helpers import (
 
 
 def _future():
-    return datetime.datetime.utcnow() + datetime.timedelta(days=1)
+    return utcnow() + datetime.timedelta(days=1)
 
 
 def test_challenge_file_for_scheduled_challenge_is_404():
@@ -29,7 +30,7 @@ def test_challenge_file_for_scheduled_challenge_is_404():
         with login_as_user(app) as client:
             assert client.get("/files/secret.txt").status_code == 404
         with login_as_user(app, "admin") as admin:
-            # Admin download hits storage (file not really on disk) -> 404 from IOError,
+            # Admin download hits storage (file not really on disk) -> 404 from OSError,
             # so we only assert it is not blocked by the scheduled_at gate (not 403).
             assert admin.get("/files/secret.txt").status_code != 403
     destroy_ctfd(app)

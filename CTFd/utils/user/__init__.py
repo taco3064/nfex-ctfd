@@ -6,6 +6,7 @@ from flask import current_app as app
 from flask import redirect, request, session, url_for
 from sqlalchemy import select
 
+from CTFd.utils.dates import utcnow
 from CTFd.cache import cache, clear_user_session
 from CTFd.constants.languages import Languages
 from CTFd.constants.teams import TeamAttrs
@@ -277,7 +278,7 @@ def get_current_user_recent_ips():
 
 @cache.memoize(timeout=300)
 def get_user_recent_ips(user_id):
-    hour_ago = datetime.datetime.utcnow() - datetime.timedelta(hours=1)
+    hour_ago = utcnow() - datetime.timedelta(hours=1)
     addrs = db.session.scalars(
         select(Tracking.ip.distinct()).where(
             Tracking.user_id == user_id, Tracking.date >= hour_ago
@@ -295,7 +296,7 @@ def get_current_user_recent_tracking():
 
 @cache.memoize(timeout=300)
 def get_user_recent_tracking(user_id):
-    hour_ago = datetime.datetime.utcnow() - datetime.timedelta(hours=1)
+    hour_ago = utcnow() - datetime.timedelta(hours=1)
     entries = db.session.execute(
         select(Tracking.ip, Tracking.user_agent).where(
             Tracking.user_id == user_id, Tracking.date >= hour_ago
@@ -313,7 +314,7 @@ def get_wrong_submissions_per_minute(account_id, return_objects=False):
     :param account_id:
     :return:
     """
-    one_min_ago = datetime.datetime.utcnow() + datetime.timedelta(minutes=-1)
+    one_min_ago = utcnow() + datetime.timedelta(minutes=-1)
     fails = select(Fails).where(
         Fails.account_id == account_id, Fails.date >= one_min_ago
     )
@@ -326,7 +327,7 @@ def get_wrong_submissions_per_minute(account_id, return_objects=False):
 def get_wrong_submissions_per_delta(account_id, challenge_id=None, delta=None):
     if delta is None:
         delta = datetime.timedelta(minutes=-1)
-    delta_ago = datetime.datetime.utcnow() + delta
+    delta_ago = utcnow() + delta
     fails = select(Fails).where(Fails.account_id == account_id, Fails.date >= delta_ago)
     if challenge_id:
         fails = fails.where(Fails.challenge_id == challenge_id)

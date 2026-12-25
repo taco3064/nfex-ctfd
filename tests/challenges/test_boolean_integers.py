@@ -1,5 +1,4 @@
 #!/usr/bin/env python
-# -*- coding: utf-8 -*-
 
 """
 `true` and `false` in the whole-number fields of a challenge are stored as 1 and 0

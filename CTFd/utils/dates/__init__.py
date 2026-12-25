@@ -1,6 +1,6 @@
 import time
+from datetime import UTC, timezone
 from datetime import datetime as DateTime
-from datetime import timezone
 from typing import Union
 
 from CTFd.utils import get_config
@@ -59,6 +59,12 @@ def view_after_ctf():
     return get_config("view_after_ctf")
 
 
+def utcnow() -> DateTime:
+    # The database stores UTC times without a zone, so the current time has
+    # none either and can be compared with stored values
+    return DateTime.now(UTC).replace(tzinfo=None)
+
+
 def unix_time(dt: DateTime) -> int:
     if dt is None or not isinstance(dt, DateTime):
         print("Invalid datetime object for time filter function.")
@@ -77,8 +83,7 @@ def unix_time_to_utc(t: Union[int, float]) -> DateTime:
     if t is None:
         print("Invalid datetime object for time filter function.")
         return None
-    # TODO: The utcfromtimestamp() has been deprecated
-    return DateTime.utcfromtimestamp(t)
+    return DateTime.fromtimestamp(t, UTC).replace(tzinfo=None)
 
 
 def isoformat(dt: DateTime) -> str:

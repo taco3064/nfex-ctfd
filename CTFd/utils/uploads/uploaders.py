@@ -1,4 +1,3 @@
-import datetime
 import os
 import posixpath
 import string
@@ -14,10 +13,11 @@ from freezegun import freeze_time
 from werkzeug.utils import safe_join, secure_filename
 
 from CTFd.utils import get_app_config
+from CTFd.utils.dates import unix_time_to_utc
 from CTFd.utils.encoding import hexencode
 
 
-class BaseUploader(object):
+class BaseUploader:
     def __init__(self):
         """
         Initialize the uploader with any required information
@@ -65,7 +65,6 @@ class BaseUploader(object):
 
 class FilesystemUploader(BaseUploader):
     def __init__(self, base_path=None):
-        super(BaseUploader, self).__init__()
         self.base_path = base_path or current_app.config.get("UPLOAD_FOLDER")
 
     def store(self, fileobj, filename):
@@ -130,7 +129,6 @@ class FilesystemUploader(BaseUploader):
 
 class S3Uploader(BaseUploader):
     def __init__(self):
-        super(BaseUploader, self).__init__()
         self.s3 = self._get_s3_connection()
         self.bucket = get_app_config("AWS_S3_BUCKET")
         # If the custom prefix is provided, add a slash if it's missing
@@ -202,7 +200,7 @@ class S3Uploader(BaseUploader):
             filename = self.s3_prefix + filename
         key = filename
         filename = filename.split("/").pop()
-        with freeze_time(datetime.datetime.utcfromtimestamp(truncated_timestamp)):
+        with freeze_time(unix_time_to_utc(truncated_timestamp)):
             url = self.s3.generate_presigned_url(
                 "get_object",
                 Params={

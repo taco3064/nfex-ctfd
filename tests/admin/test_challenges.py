@@ -5,6 +5,7 @@ from sqlalchemy import func, select
 
 from CTFd.models import Challenges
 from CTFd.utils import set_config
+from CTFd.utils.dates import utcnow
 from tests.helpers import (
     create_ctfd,
     destroy_ctfd,
@@ -20,7 +21,7 @@ from tests.helpers import (
 
 
 def _future():
-    return datetime.datetime.utcnow() + datetime.timedelta(days=1)
+    return utcnow() + datetime.timedelta(days=1)
 
 
 def test_create_new_challenge():

@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 import io
 import json
 import os
@@ -8,7 +7,7 @@ from sqlalchemy import func, select
 
 from CTFd.constants.themes import DEFAULT_THEME
 from CTFd.models import Challenges, Flags, Teams, Users
-from CTFd.utils import get_config, text_type
+from CTFd.utils import get_config
 from CTFd.utils.exports import export_ctf, import_ctf
 from tests.helpers import (
     create_ctfd,
@@ -29,10 +28,8 @@ def test_export_ctf():
     if not app.config.get("SQLALCHEMY_DATABASE_URI").startswith("sqlite"):
         with app.app_context():
             register_user(app)
-            chal1 = gen_challenge(app.db, name=text_type("🐺"))
-            gen_challenge(
-                app.db, name=text_type("🐺"), requirements={"prerequisites": [1]}
-            )
+            chal1 = gen_challenge(app.db, name=str("🐺"))
+            gen_challenge(app.db, name=str("🐺"), requirements={"prerequisites": [1]})
             chal_id = chal1.id
             gen_hint(app.db, chal_id)
 

@@ -8,6 +8,7 @@ from flask import Blueprint, current_app
 from CTFd.utils import get_config as get_config_util
 from CTFd.utils import set_config as set_config_util
 from CTFd.utils.config import ctf_name
+from CTFd.utils.dates import utcnow
 from CTFd.utils.exports import export_ctf as export_ctf_util
 from CTFd.utils.exports import import_ctf as import_ctf_util
 from CTFd.utils.exports import set_import_end_time, set_import_error
@@ -85,7 +86,7 @@ def import_ctf(path, delete_import_on_finish=False):
         from CTFd.utils.dates import unix_time
 
         set_import_error("Import Failure: " + str(e))
-        set_import_end_time(value=unix_time(datetime.datetime.utcnow()))
+        set_import_end_time(value=unix_time(utcnow()))
 
     if delete_import_on_finish:
         print(f"Deleting {path}")

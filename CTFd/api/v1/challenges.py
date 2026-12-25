@@ -1,5 +1,5 @@
 import math
-from datetime import datetime, timedelta
+from datetime import timedelta
 from typing import List  # noqa: I001
 
 from flask import abort, render_template, request, session, url_for
@@ -53,7 +53,7 @@ from CTFd.utils.config.visibility import (
     challenges_visible,
     scores_visible,
 )
-from CTFd.utils.dates import ctf_ended, ctf_paused, ctftime, isoformat
+from CTFd.utils.dates import ctf_ended, ctf_paused, ctftime, isoformat, utcnow
 from CTFd.utils.decorators import (
     admins_only,
     authed_only,
@@ -521,9 +521,7 @@ class Challenge(Resource):
             max_attempts_behavior = get_config("max_attempts_behavior", "lockout")
             if max_attempts_behavior == "timeout":
                 max_attempts_timeout = int(get_config("max_attempts_timeout", 300))
-                timeout_delta = datetime.utcnow() - timedelta(
-                    seconds=max_attempts_timeout
-                )
+                timeout_delta = utcnow() - timedelta(seconds=max_attempts_timeout)
                 attempts_query = attempts_query.where(Submissions.date >= timeout_delta)
             attempts = db.session.scalar(attempts_query)
             rating = db.session.scalars(
@@ -771,9 +769,7 @@ class ChallengeAttempt(Resource):
         # We want to expire recent_attempt_count around the same time as our oldest submission slides off
         time_delay = 60
         if recent_fails:
-            time_delay -= int(
-                (datetime.utcnow() - recent_fails[0].date).total_seconds()
-            )
+            time_delay -= int((utcnow() - recent_fails[0].date).total_seconds())
 
         # Hit max attempts
         max_tries = challenge.max_attempts
@@ -840,8 +836,7 @@ class ChallengeAttempt(Resource):
                         if max_attempts_recent_fails:
                             time_delay -= int(
                                 (
-                                    datetime.utcnow()
-                                    - max_attempts_recent_fails[0].date
+                                    utcnow() - max_attempts_recent_fails[0].date
                                 ).total_seconds()
                             )
                         # Calculate actual time remaining based on oldest fail
@@ -1021,7 +1016,7 @@ class ChallengeAttempt(Resource):
                             )
                             if max_attempts_behavior == "timeout":
                                 # Calculate actual time remaining based on the most recent fail
-                                timeout_delta = datetime.utcnow() - timedelta(
+                                timeout_delta = utcnow() - timedelta(
                                     seconds=max_attempts_timeout
                                 )
                                 most_recent_fail = db.session.scalars(
@@ -1036,7 +1031,7 @@ class ChallengeAttempt(Resource):
                                 ).first()
                                 if most_recent_fail:
                                     time_since_fail = (
-                                        datetime.utcnow() - most_recent_fail.date
+                                        utcnow() - most_recent_fail.date
                                     ).total_seconds()
                                     remaining_seconds = (
                                         max_attempts_timeout - time_since_fail
@@ -1334,7 +1329,7 @@ class ChallengeRatings(Resource):
             # Update existing rating
             rating.value = rating_value
             rating.review = review_text
-            rating.date = datetime.utcnow()
+            rating.date = utcnow()
         else:
             # Create new rating
             rating = Ratings(

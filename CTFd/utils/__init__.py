@@ -11,6 +11,7 @@ from CTFd.cache import cache
 from CTFd.constants.setup import DEFAULTS
 from CTFd.models import Configs, db
 
+# Plugins import these names, so they stay even though nothing here uses them
 string_types = (str,)
 text_type = str
 binary_type = bytes
@@ -51,7 +52,7 @@ def _get_config(key):
         value = config.value
         if value and value.isdigit():
             return int(value)
-        elif value and isinstance(value, string_types):
+        elif value and isinstance(value, str):
             if value.lower() == "true":
                 return True
             elif value.lower() == "false":

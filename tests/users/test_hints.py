@@ -1,11 +1,10 @@
 #!/usr/bin/env python
-# -*- coding: utf-8 -*-
 
 from freezegun import freeze_time
 from sqlalchemy import func, select
 
 from CTFd.models import Unlocks, Users, db
-from CTFd.utils import set_config, text_type
+from CTFd.utils import set_config
 from tests.helpers import (
     create_ctfd,
     destroy_ctfd,
@@ -277,7 +276,7 @@ def test_unlocking_hint_for_unicode_challenge():
     app = create_ctfd()
     with app.app_context():
         register_user(app)
-        chal = gen_challenge(app.db, name=text_type("🐺"))
+        chal = gen_challenge(app.db, name=str("🐺"))
         chal_id = chal.id
         gen_hint(app.db, chal_id)
 

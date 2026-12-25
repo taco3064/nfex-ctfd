@@ -7,7 +7,7 @@ from sqlalchemy.orm import load_only
 from CTFd.models import Brackets, UserFieldEntries, UserFields, Users, db
 from CTFd.schemas.base import BaseSchema
 from CTFd.schemas.fields import UserFieldEntriesSchema
-from CTFd.utils import get_config, string_types
+from CTFd.utils import get_config
 from CTFd.utils.crypto import verify_password
 from CTFd.utils.email import check_email_is_blacklisted, check_email_is_whitelisted
 from CTFd.utils.user import get_current_user, is_admin
@@ -345,7 +345,7 @@ class UserSchema(BaseSchema):
         removed_field_ids = []
         fields = db.session.scalars(select(UserFields)).all()
 
-        if isinstance(self.view, string_types) is False or self.view not in self.views:
+        if isinstance(self.view, str) is False or self.view not in self.views:
             # TODO: CTFd 4.0 Passing a list of fields to UserSchema as the view will be removed
             # TODO: CTFd 3.9 or higher this should throw an exception instead of soft deprecation
             print(
@@ -424,7 +424,7 @@ class UserSchema(BaseSchema):
 
     def __init__(self, view=None, *args, **kwargs):
         if view:
-            if isinstance(view, string_types):
+            if isinstance(view, str):
                 kwargs["only"] = self.views[view]
             elif isinstance(view, list):
                 # TODO: CTFd 4.0 Passing a list of fields to UserSchema as the view will be removed
@@ -434,4 +434,4 @@ class UserSchema(BaseSchema):
                 kwargs["only"] = view
         self.view = view
 
-        super(UserSchema, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)

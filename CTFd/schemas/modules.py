@@ -13,7 +13,7 @@ class ModuleSchema(BaseSchema):
     def __init__(self, view=None, *args, **kwargs):
         if view:
             kwargs["only"] = self.views[view]
-        super(ModuleSchema, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
 
 
 class ModuleChallengeSchema(BaseSchema):

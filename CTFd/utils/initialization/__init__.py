@@ -1,4 +1,3 @@
-import datetime
 import logging
 import os
 import sys
@@ -22,7 +21,13 @@ from CTFd.utils.config import (
     is_setup,
 )
 from CTFd.utils.config.pages import get_pages
-from CTFd.utils.dates import isoformat, unix_time, unix_time_millis, unix_time_to_utc
+from CTFd.utils.dates import (
+    isoformat,
+    unix_time,
+    unix_time_millis,
+    unix_time_to_utc,
+    utcnow,
+)
 from CTFd.utils.events import EventManager, RedisEventManager
 from CTFd.utils.humanize.words import pluralize
 from CTFd.utils.modes import generate_account_url, get_mode_as_word
@@ -122,8 +127,7 @@ def init_template_globals(app):
     app.jinja_env.globals.update(get_current_team_attrs=get_current_team_attrs)
     app.jinja_env.globals.update(get_ip=get_ip)
     app.jinja_env.globals.update(get_locale=get_locale)
-    # TODO: CTFd 4.0 utcnow is deprecated and we should either update this to return TZ aware or rename entirely
-    app.jinja_env.globals.update(utcnow=datetime.datetime.utcnow)
+    app.jinja_env.globals.update(utcnow=utcnow)
     app.jinja_env.globals.update(Assets=Assets)
     app.jinja_env.globals.update(Configs=Configs)
     app.jinja_env.globals.update(Plugins=Plugins)
@@ -182,7 +186,7 @@ def init_logs(app):
         logger_submissions.addHandler(submission_log)
         logger_logins.addHandler(login_log)
         logger_registrations.addHandler(registration_log)
-    except IOError:
+    except OSError:
         pass
 
     stdout = logging.StreamHandler(stream=sys.stdout)
@@ -287,7 +291,7 @@ def init_request_processors(app):
                 track = next((t for t in tracks if t.user_agent == user_agent), None)
 
                 if track:
-                    track.date = datetime.datetime.utcnow()
+                    track.date = utcnow()
                 else:
                     track = Tracking(
                         ip=ip,

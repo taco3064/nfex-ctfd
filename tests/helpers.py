@@ -1,4 +1,3 @@
-import datetime
 import gc
 import random
 import string
@@ -52,12 +51,9 @@ from CTFd.models import (
     Users,
 )
 from CTFd.utils import set_config
+from CTFd.utils.dates import utcnow
 from CTFd.utils.migrations import drop_database
 from tests.constants.time import FreezeTimes
-
-text_type = str
-binary_type = bytes
-
 
 FakeRequest = namedtuple("FakeRequest", ["form"])
 
@@ -72,7 +68,7 @@ class CTFdTestClient(FlaskClient):
                     headers = Headers(headers)
                 headers.extend(api_key_headers)
                 kwargs["headers"] = headers
-        return super(CTFdTestClient, self).open(*args, **kwargs)
+        return super().open(*args, **kwargs)
 
 
 class ctftime:
@@ -361,7 +357,7 @@ def gen_challenge(
 
 def gen_award(db, user_id, team_id=None, name="award_name", value=100):
     award = Awards(user_id=user_id, team_id=team_id, name=name, value=value)
-    award.date = datetime.datetime.utcnow()
+    award.date = utcnow()
     db.session.add(award)
     db.session.commit()
     clear_standings()
@@ -473,7 +469,7 @@ def gen_solve(
         provided=provided,
         **kwargs,
     )
-    solve.date = datetime.datetime.utcnow()
+    solve.date = utcnow()
     db.session.add(solve)
     db.session.commit()
     clear_standings()
@@ -508,7 +504,7 @@ def gen_fail(
         provided=provided,
         **kwargs,
     )
-    fail.date = datetime.datetime.utcnow()
+    fail.date = utcnow()
     db.session.add(fail)
     db.session.commit()
     return fail

@@ -1,5 +1,4 @@
 #!/usr/bin/env python
-# -*- coding: utf-8 -*-
 import datetime
 from unittest.mock import patch
 
@@ -10,6 +9,7 @@ from sqlalchemy.exc import IntegrityError
 from CTFd.exceptions.challenges import ChallengeSolveException
 from CTFd.models import Challenges, Flags, Hints, Solves, Tags, Tracking, Users
 from CTFd.utils import set_config
+from CTFd.utils.dates import utcnow
 from tests.helpers import (
     create_ctfd,
     destroy_ctfd,
@@ -1597,8 +1597,8 @@ def test_api_challenges_scheduled_at_hidden_from_non_admin_list():
 
     app = create_ctfd()
     with app.app_context():
-        future = datetime.datetime.utcnow() + datetime.timedelta(days=1)
-        past = datetime.datetime.utcnow() - datetime.timedelta(days=1)
+        future = utcnow() + datetime.timedelta(days=1)
+        past = utcnow() - datetime.timedelta(days=1)
         gen_challenge(app.db, name="now", scheduled_at=None)
         gen_challenge(app.db, name="past", scheduled_at=past)
         gen_challenge(app.db, name="future", scheduled_at=future)
@@ -1616,7 +1616,7 @@ def test_api_challenges_scheduled_at_visible_to_admin_list():
 
     app = create_ctfd()
     with app.app_context():
-        future = datetime.datetime.utcnow() + datetime.timedelta(days=1)
+        future = utcnow() + datetime.timedelta(days=1)
         gen_challenge(app.db, name="future", scheduled_at=future)
 
         with login_as_user(app, "admin") as admin:
@@ -1631,7 +1631,7 @@ def test_api_challenges_scheduled_at_detail_404_for_non_admin():
 
     app = create_ctfd()
     with app.app_context():
-        future = datetime.datetime.utcnow() + datetime.timedelta(days=1)
+        future = utcnow() + datetime.timedelta(days=1)
         chal_id = gen_challenge(app.db, scheduled_at=future).id
 
         register_user(app)
@@ -1650,7 +1650,7 @@ def test_api_challenges_scheduled_at_attempt_blocked():
 
     app = create_ctfd()
     with app.app_context():
-        future = datetime.datetime.utcnow() + datetime.timedelta(days=1)
+        future = utcnow() + datetime.timedelta(days=1)
         chal_id = gen_challenge(app.db, scheduled_at=future).id
         gen_flag(app.db, chal_id)
 
@@ -1670,7 +1670,7 @@ def test_api_challenges_hidden_state_overrides_scheduled_at():
 
     app = create_ctfd()
     with app.app_context():
-        past = datetime.datetime.utcnow() - datetime.timedelta(days=1)
+        past = utcnow() - datetime.timedelta(days=1)
         chal_id = gen_challenge(
             app.db, name="hidden_past", state="hidden", scheduled_at=past
         ).id
@@ -1852,8 +1852,8 @@ def test_api_challenges_scheduled_at_solves_endpoint_blocked():
     """Non-admins get 404 on the solves endpoint for future-scheduled challenges"""
     app = create_ctfd()
     with app.app_context():
-        future = datetime.datetime.utcnow() + datetime.timedelta(days=1)
-        past = datetime.datetime.utcnow() - datetime.timedelta(days=1)
+        future = utcnow() + datetime.timedelta(days=1)
+        past = utcnow() - datetime.timedelta(days=1)
         future_id = gen_challenge(app.db, name="future", scheduled_at=future).id
         past_id = gen_challenge(app.db, name="past", scheduled_at=past).id
 
@@ -1875,7 +1875,7 @@ def test_api_challenges_scheduled_at_hint_blocked():
     """Non-admins get 404 fetching a hint for a future-scheduled challenge"""
     app = create_ctfd()
     with app.app_context():
-        future = datetime.datetime.utcnow() + datetime.timedelta(days=1)
+        future = utcnow() + datetime.timedelta(days=1)
         chal_id = gen_challenge(app.db, scheduled_at=future).id
         hint_id = gen_hint(app.db, challenge_id=chal_id, content="secret hint").id
 
