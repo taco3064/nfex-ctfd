@@ -167,9 +167,8 @@ class FilesDetail(Resource):
     def delete(self, file_id):
         f = db.first_or_404(select(Files).filter_by(id=file_id))
 
+        # Removes the stored file and its row
         uploads.delete_file(file_id=f.id)
-        db.session.delete(f)
-        db.session.commit()
         db.session.close()
 
         return {"success": True}

@@ -425,13 +425,15 @@ def gen_team(
     **kwargs,
 ):
     team = Teams(name=name, email=email, password=password, **kwargs)
+    members = []
     for i in range(member_count):
         name = "user-{}-{}".format(random_string(), str(i))
-        user = gen_user(db, name=name, email=name + "@examplectf.com", team_id=team.id)
-        if i == 0:
-            team.captain_id = user.id
-        team.members.append(user)
+        members.append(gen_user(db, name=name, email=name + "@examplectf.com"))
+    # The team joins the session before its members are linked to it
     db.session.add(team)
+    if members:
+        team.captain_id = members[0].id
+    team.members.extend(members)
     db.session.commit()
     return team
 

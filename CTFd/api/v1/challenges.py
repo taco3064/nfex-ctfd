@@ -4,7 +4,6 @@ from typing import List  # noqa: I001
 
 from flask import abort, render_template, request, session, url_for
 from flask_restx import Namespace, Resource
-from marshmallow import ValidationError
 from sqlalchemy import func, select
 from sqlalchemy.sql import and_
 
@@ -297,12 +296,11 @@ class ChallengeList(Resource):
     def post(self):
         data = request.form or request.get_json()
 
-        # Load data through schema for validation but not for insertion
-        schema = ChallengeSchema()
-        try:
-            response = schema.load(data)
-        except ValidationError as err:
-            return {"success": False, "errors": err.messages}, 400
+        # Validate only. Loading would also build a challenge that is never saved,
+        # which SQLAlchemy warns about once modules are assigned to it
+        errors = ChallengeSchema().validate(data)
+        if errors:
+            return {"success": False, "errors": errors}, 400
 
         challenge_type = data.get("type", "standard")
 
@@ -638,12 +636,11 @@ class Challenge(Resource):
     def patch(self, challenge_id):
         data = request.get_json()
 
-        # Load data through schema for validation but not for insertion
-        schema = ChallengeSchema()
-        try:
-            response = schema.load(data)
-        except ValidationError as err:
-            return {"success": False, "errors": err.messages}, 400
+        # Validate only. Loading would also build a challenge that is never saved,
+        # which SQLAlchemy warns about once modules are assigned to it
+        errors = ChallengeSchema().validate(data)
+        if errors:
+            return {"success": False, "errors": errors}, 400
 
         challenge = db.first_or_404(select(Challenges).filter_by(id=challenge_id))
         challenge_class = get_chal_class(challenge.type)
