@@ -23,8 +23,6 @@ test:
 	pytest -rf --cov=CTFd --cov-context=test --cov-report=xml \
 		--ignore-glob="**/node_modules/" \
 		--ignore=node_modules/ \
-		-W ignore::sqlalchemy.exc.SADeprecationWarning \
-		-W ignore::sqlalchemy.exc.SAWarning \
 		-n auto
 
 coverage:
