@@ -1,7 +1,4 @@
-"""Shared helpers of the tests that hold today's data handling in place for upgrades.
-
-The code here is written so that SQLAlchemy 1.4 and 2 both accept it.
-"""
+"""Shared helpers of the tests that hold today's data handling in place for upgrades."""
 
 import datetime
 import io
