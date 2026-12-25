@@ -1,6 +1,5 @@
 from CTFd.models import Tokens
 from CTFd.schemas.base import BaseSchema
-from CTFd.utils import string_types
 
 
 class TokenSchema(BaseSchema):
@@ -24,7 +23,7 @@ class TokenSchema(BaseSchema):
 
     def __init__(self, view=None, *args, **kwargs):
         if view:
-            if isinstance(view, string_types):
+            if isinstance(view, str):
                 kwargs["only"] = self.views[view]
             elif isinstance(view, list):
                 # TODO: CTFd 4.0 Passing a list of fields to TokenSchema as the view will be removed
@@ -33,4 +32,4 @@ class TokenSchema(BaseSchema):
                 )
                 kwargs["only"] = view
 
-        super(TokenSchema, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)

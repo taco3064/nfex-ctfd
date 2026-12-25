@@ -1,6 +1,5 @@
 from CTFd.models import ChallengeTopics, Topics
 from CTFd.schemas.base import BaseSchema
-from CTFd.utils import string_types
 
 
 class TopicSchema(BaseSchema):
@@ -13,7 +12,7 @@ class TopicSchema(BaseSchema):
 
     def __init__(self, view=None, *args, **kwargs):
         if view:
-            if isinstance(view, string_types):
+            if isinstance(view, str):
                 kwargs["only"] = self.views[view]
             elif isinstance(view, list):
                 # TODO: CTFd 4.0 Passing a list of fields to TopicSchema as the view will be removed
@@ -22,7 +21,7 @@ class TopicSchema(BaseSchema):
                 )
                 kwargs["only"] = view
 
-        super(TopicSchema, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)
 
 
 class ChallengeTopicSchema(BaseSchema):
@@ -35,7 +34,7 @@ class ChallengeTopicSchema(BaseSchema):
 
     def __init__(self, view=None, *args, **kwargs):
         if view:
-            if isinstance(view, string_types):
+            if isinstance(view, str):
                 kwargs["only"] = self.views[view]
             elif isinstance(view, list):
                 # TODO: CTFd 4.0 Passing a list of fields to ChallengeTopicSchema as the view will be removed
@@ -44,4 +43,4 @@ class ChallengeTopicSchema(BaseSchema):
                 )
                 kwargs["only"] = view
 
-        super(ChallengeTopicSchema, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)

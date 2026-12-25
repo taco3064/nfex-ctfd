@@ -1,5 +1,4 @@
 #!/usr/bin/env python
-# -*- coding: utf-8 -*-
 
 from tests.helpers import create_ctfd, destroy_ctfd, gen_user
 

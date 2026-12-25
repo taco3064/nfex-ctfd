@@ -1,5 +1,3 @@
-from __future__ import division  # Use floating point for math calculations
-
 import math
 
 from sqlalchemy import func, select
@@ -58,7 +56,7 @@ def logarithmic(challenge):
         challenge.decay = 1
 
     # It is important that this calculation takes into account floats.
-    # Hence this file uses from __future__ import division
+    # In Python 3, "/" always divides in floating point
     value = (
         ((challenge.minimum - challenge.initial) / (challenge.decay**2))
         * (solve_count**2)

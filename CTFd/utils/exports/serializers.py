@@ -3,7 +3,6 @@ from collections import OrderedDict, defaultdict
 from datetime import date, datetime
 from decimal import Decimal
 
-from CTFd.utils import string_types
 from CTFd.utils.exports.databases import is_database_mariadb
 
 
@@ -15,7 +14,7 @@ class JSONEncoder(json.JSONEncoder):
             return str(obj)
 
 
-class JSONSerializer(object):
+class JSONSerializer:
     def __init__(self, query, fileobj):
         self.query = query
         self.fileobj = fileobj
@@ -48,7 +47,7 @@ class JSONSerializer(object):
                 data = r.get("requirements")
                 if data:
                     try:
-                        if isinstance(data, string_types):
+                        if isinstance(data, str):
                             result["results"][i]["requirements"] = json.loads(data)
                     except ValueError:
                         pass

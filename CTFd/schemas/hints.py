@@ -2,7 +2,6 @@ from marshmallow import fields
 
 from CTFd.models import Hints
 from CTFd.schemas.base import BaseSchema
-from CTFd.utils import string_types
 
 
 class HintSchema(BaseSchema):
@@ -41,7 +40,7 @@ class HintSchema(BaseSchema):
 
     def __init__(self, view=None, *args, **kwargs):
         if view:
-            if isinstance(view, string_types):
+            if isinstance(view, str):
                 kwargs["only"] = self.views[view]
             elif isinstance(view, list):
                 # TODO: CTFd 4.0 Passing a list of fields to HintSchema as the view will be removed
@@ -54,4 +53,4 @@ class HintSchema(BaseSchema):
         if kwargs.get("only") is None:
             kwargs["exclude"] = [*kwargs.get("exclude", ()), "html"]
 
-        super(HintSchema, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)

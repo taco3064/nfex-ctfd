@@ -1,12 +1,11 @@
 #!/usr/bin/env python
-# -*- coding: utf-8 -*-
 
-import datetime
 
 from sqlalchemy import func, select
 
 from CTFd.models import Tokens, Users
 from CTFd.schemas.tokens import TokenSchema
+from CTFd.utils.dates import utcnow
 from CTFd.utils.security.auth import generate_user_token
 from tests.helpers import create_ctfd, destroy_ctfd, gen_user, login_as_user
 
@@ -26,7 +25,7 @@ def test_api_tag_list_post():
                 select(Tokens).filter_by(value=value).limit(1)
             ).first()
             assert token.user_id == user_id
-            assert token.expiration > datetime.datetime.utcnow()
+            assert token.expiration > utcnow()
 
             data = {"expiration": "9999-12-30"}
             r = client.post("/api/v1/tokens", json=data)

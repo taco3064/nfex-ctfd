@@ -531,7 +531,7 @@ def files(path):
     uploader = get_uploader()
     try:
         return uploader.download(f.location)
-    except IOError:
+    except OSError:
         abort(404)
 
 

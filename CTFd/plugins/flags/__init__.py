@@ -11,7 +11,7 @@ class FlagException(Exception):
         return self.message
 
 
-class BaseFlag(object):
+class BaseFlag:
     name = None
     templates = {}
 
@@ -62,7 +62,8 @@ class CTFdRegexFlag(BaseFlag):
                 res = re.match(saved, provided, re.IGNORECASE)
             else:
                 res = re.match(saved, provided)
-        # TODO: this needs plugin improvements. See #1425.
+        # A saved pattern that is not a valid regular expression is reported as a
+        # FlagException. TODO: this needs plugin improvements (see #1425)
         except re.error as e:
             raise FlagException("Regex parse error occured") from e
 

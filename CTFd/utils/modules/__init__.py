@@ -1,5 +1,3 @@
-from datetime import datetime
-
 from sqlalchemy import select
 from sqlalchemy.sql import or_
 
@@ -12,6 +10,7 @@ from CTFd.models import (
     Modules,
     db,
 )
+from CTFd.utils.dates import utcnow
 
 
 @cache.memoize(timeout=60)
@@ -49,7 +48,7 @@ def can_access_challenge(challenge, user):
     this check for admins where appropriate.
     """
     scheduled_at = getattr(challenge, "scheduled_at", None)
-    if scheduled_at is not None and scheduled_at > datetime.utcnow():
+    if scheduled_at is not None and scheduled_at > utcnow():
         return False
     module_ids = getattr(challenge, "module_ids", None)
     if not module_ids:

@@ -58,7 +58,7 @@ def calculate_value(challenge):
     return challenge
 
 
-class BaseChallenge(object):
+class BaseChallenge:
     id = None
     name = None
     templates = {}

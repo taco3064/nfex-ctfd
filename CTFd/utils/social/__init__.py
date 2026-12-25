@@ -41,7 +41,7 @@ def get_logo():
     return uploader.open(logo, mode="rb")
 
 
-class SolveSocialShare(object):
+class SolveSocialShare:
     def __init__(self, user_id=None, challenge_id=None):
         self.user_id = (
             user_id or request.args.get("user_id") or request.json.get("user_id")

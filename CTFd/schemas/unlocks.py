@@ -1,6 +1,5 @@
 from CTFd.models import Unlocks
 from CTFd.schemas.base import BaseSchema
-from CTFd.utils import string_types
 
 
 class UnlockSchema(BaseSchema):
@@ -16,7 +15,7 @@ class UnlockSchema(BaseSchema):
 
     def __init__(self, view=None, *args, **kwargs):
         if view:
-            if isinstance(view, string_types):
+            if isinstance(view, str):
                 kwargs["only"] = self.views[view]
             elif isinstance(view, list):
                 # TODO: CTFd 4.0 Passing a list of fields to UnlockSchema as the view will be removed
@@ -25,4 +24,4 @@ class UnlockSchema(BaseSchema):
                 )
                 kwargs["only"] = view
 
-        super(UnlockSchema, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)

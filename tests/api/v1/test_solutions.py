@@ -1,10 +1,10 @@
 #!/usr/bin/env python
-# -*- coding: utf-8 -*-
 
 from sqlalchemy import func, select
 
 from CTFd.models import Challenges, SolutionFiles, Solutions, SolutionUnlocks, Unlocks
 from CTFd.utils import set_config
+from CTFd.utils.dates import utcnow
 from tests.helpers import (
     create_ctfd,
     ctftime,
@@ -1158,7 +1158,7 @@ def test_api_solutions_scheduled_at_blocked():
 
     app = create_ctfd()
     with app.app_context():
-        future = datetime.datetime.utcnow() + datetime.timedelta(days=1)
+        future = utcnow() + datetime.timedelta(days=1)
         gen_challenge(app.db, scheduled_at=future)
         solution_id = gen_solution(app.db, challenge_id=1, state="visible").id
         register_user(app)

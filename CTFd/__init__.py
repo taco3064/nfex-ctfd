@@ -1,4 +1,3 @@
-import datetime
 import os
 import sys
 import time
@@ -19,6 +18,7 @@ from CTFd import utils
 from CTFd.constants.themes import ADMIN_THEME, DEFAULT_THEME
 from CTFd.plugins import init_plugins
 from CTFd.utils.crypto import sha256
+from CTFd.utils.dates import utcnow
 from CTFd.utils.initialization import (
     init_cli,
     init_events,
@@ -108,7 +108,7 @@ class CTFdFlask(Flask):
         super().__init__(*args, **kwargs)
 
         # Store server start time
-        self.start_time = datetime.datetime.utcnow()
+        self.start_time = utcnow()
 
         # Create time-based run identifier.
         # In production round the timestamp to incrase chances that workers get the same run_id
@@ -138,7 +138,7 @@ class ThemeLoader(FileSystemLoader):
         encoding="utf-8",
         followlinks=False,
     ):
-        super(ThemeLoader, self).__init__(searchpath, encoding, followlinks)
+        super().__init__(searchpath, encoding, followlinks)
         self.theme_name = theme_name
 
     def get_source(self, environment, template):
@@ -153,7 +153,7 @@ class ThemeLoader(FileSystemLoader):
             template = template[len(self._ADMIN_THEME_PREFIX) :]
         theme_name = self.theme_name or str(utils.get_config("ctf_theme"))
         template = safe_join(theme_name, "templates", template)
-        return super(ThemeLoader, self).get_source(environment, template)
+        return super().get_source(environment, template)
 
 
 def confirm_upgrade():

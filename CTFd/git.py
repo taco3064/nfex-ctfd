@@ -8,6 +8,7 @@ from CTFd.constants.git import Git
 from CTFd.models import UserTokens, db
 from CTFd.utils import get_config, set_config
 from CTFd.utils.config import is_setup
+from CTFd.utils.dates import utcnow
 from CTFd.utils.git import (
     CTFCLI_CONFIG_PATH,
     GitError,
@@ -24,7 +25,7 @@ def provision_ctfcli_integration(provider, provider_token, repo, user):
     old_token_id = get_config("git_token_id")
     token = generate_user_token(
         user,
-        expiration=datetime.datetime.utcnow() + datetime.timedelta(days=365),
+        expiration=utcnow() + datetime.timedelta(days=365),
         description="ctfcli challenge sync token",
     )
     try:

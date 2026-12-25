@@ -7,7 +7,7 @@ from sqlalchemy.orm import load_only
 from CTFd.models import Brackets, TeamFieldEntries, TeamFields, Teams, Users, db
 from CTFd.schemas.base import BaseSchema
 from CTFd.schemas.fields import TeamFieldEntriesSchema
-from CTFd.utils import get_config, string_types
+from CTFd.utils import get_config
 from CTFd.utils.crypto import verify_password
 from CTFd.utils.user import get_current_team, get_current_user, is_admin
 from CTFd.utils.validators import validate_country_code, validate_website
@@ -359,7 +359,7 @@ class TeamSchema(BaseSchema):
         removed_field_ids = []
         fields = db.session.scalars(select(TeamFields)).all()
 
-        if isinstance(self.view, string_types) is False or self.view not in self.views:
+        if isinstance(self.view, str) is False or self.view not in self.views:
             # TODO: CTFd 4.0 Passing a list of fields to TeamSchema as the view will be removed
             # TODO: CTFd 3.9 or higher this should throw an exception instead of soft deprecation
             print(
@@ -436,7 +436,7 @@ class TeamSchema(BaseSchema):
 
     def __init__(self, view=None, *args, **kwargs):
         if view:
-            if isinstance(view, string_types):
+            if isinstance(view, str):
                 kwargs["only"] = self.views[view]
             elif isinstance(view, list):
                 # TODO: CTFd 4.0 Passing a list of fields to TeamSchema as the view will be removed
@@ -446,4 +446,4 @@ class TeamSchema(BaseSchema):
                 kwargs["only"] = view
         self.view = view
 
-        super(TeamSchema, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)

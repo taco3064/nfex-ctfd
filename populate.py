@@ -1,5 +1,4 @@
 #!/usr/bin/python
-# -*- coding: utf-8 -*-
 
 import datetime
 import hashlib
@@ -23,6 +22,7 @@ from CTFd.models import (
     Solutions,
     Ratings,
 )
+from CTFd.utils.dates import utcnow
 from faker import Faker
 from sqlalchemy import select
 
@@ -308,7 +308,7 @@ if __name__ == "__main__":
 
         # Generating Challenge Open Tracking Events
         print("GENERATING CHALLENGE TRACKING EVENTS")
-        base_time = datetime.datetime.utcnow() + datetime.timedelta(minutes=-12000)
+        base_time = utcnow() + datetime.timedelta(minutes=-12000)
 
         for user_id in range(1, USER_AMOUNT + 1):
             user = db.session.scalars(
@@ -348,9 +348,7 @@ if __name__ == "__main__":
         if mode == "users":
             for x in range(USER_AMOUNT):
                 used = []
-                base_time = datetime.datetime.utcnow() + datetime.timedelta(
-                    minutes=-10000
-                )
+                base_time = utcnow() + datetime.timedelta(minutes=-10000)
                 for y in range(random.randint(1, CHAL_AMOUNT)):
                     chalid = random.randint(1, CHAL_AMOUNT)
                     if chalid not in used:
@@ -380,9 +378,7 @@ if __name__ == "__main__":
             for x in range(1, TEAM_AMOUNT):
                 used_teams = []
                 used_users = []
-                base_time = datetime.datetime.utcnow() + datetime.timedelta(
-                    minutes=-10000
-                )
+                base_time = utcnow() + datetime.timedelta(minutes=-10000)
                 team = db.session.scalars(
                     select(Teams).filter_by(id=x).limit(1)
                 ).first()
@@ -416,7 +412,7 @@ if __name__ == "__main__":
         # Generating Awards
         print("GENERATING AWARDS")
         for x in range(USER_AMOUNT):
-            base_time = datetime.datetime.utcnow() + datetime.timedelta(minutes=-10000)
+            base_time = utcnow() + datetime.timedelta(minutes=-10000)
             for _ in range(random.randint(0, AWARDS_AMOUNT)):
                 user = db.session.scalars(
                     select(Users).filter_by(id=x + 1).limit(1)
@@ -443,7 +439,7 @@ if __name__ == "__main__":
         print("GENERATING WRONG FLAGS")
         for x in range(USER_AMOUNT):
             used = []
-            base_time = datetime.datetime.utcnow() + datetime.timedelta(minutes=-10000)
+            base_time = utcnow() + datetime.timedelta(minutes=-10000)
             for y in range(random.randint(1, CHAL_AMOUNT * 20)):
                 chalid = random.randint(1, CHAL_AMOUNT)
                 if chalid not in used:

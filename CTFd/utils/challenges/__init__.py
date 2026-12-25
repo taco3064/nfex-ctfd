@@ -1,4 +1,3 @@
-import datetime
 from collections import namedtuple
 
 from sqlalchemy import func as sa_func
@@ -11,7 +10,7 @@ from CTFd.schemas.modules import ModuleSchema
 from CTFd.schemas.submissions import SubmissionSchema
 from CTFd.schemas.tags import TagSchema
 from CTFd.utils import get_config
-from CTFd.utils.dates import isoformat, unix_time_to_utc
+from CTFd.utils.dates import isoformat, unix_time_to_utc, utcnow
 from CTFd.utils.helpers.models import build_model_filters
 from CTFd.utils.modes import generate_account_url, get_model
 
@@ -46,7 +45,7 @@ def get_all_challenges(admin=False, field=None, q=None, **query_args):
             and_(Challenges.state != "hidden", Challenges.state != "locked"),
             or_(
                 Challenges.scheduled_at.is_(None),
-                Challenges.scheduled_at <= datetime.datetime.utcnow(),
+                Challenges.scheduled_at <= utcnow(),
             ),
         )
     chal_q = (
@@ -101,7 +100,7 @@ def get_solves_for_challenge_id(challenge_id, freeze=False):
     if freeze:
         freeze_time = get_config("freeze")
         if freeze_time:
-            dt = datetime.datetime.utcfromtimestamp(freeze_time)
+            dt = unix_time_to_utc(freeze_time)
             solves = solves.where(Solves.date < dt)
     results = []
 

@@ -24,9 +24,9 @@ from CTFd.models import db, get_class_by_tablename
 from CTFd.plugins import get_plugin_names
 from CTFd.plugins.migrations import current as plugin_current
 from CTFd.plugins.migrations import upgrade as plugin_upgrade
-from CTFd.utils import get_app_config, get_config, set_config, string_types
+from CTFd.utils import get_app_config, get_config, set_config
 from CTFd.utils.config import get_themes
-from CTFd.utils.dates import unix_time
+from CTFd.utils.dates import unix_time, utcnow
 from CTFd.utils.exports.databases import is_database_mariadb
 from CTFd.utils.exports.freeze import freeze_export
 from CTFd.utils.migrations import (
@@ -203,7 +203,7 @@ def import_ctf(backup, erase=True, ignore_overrides=False):
             "The version of CTFd that this backup is from is too old to be automatically imported."
         )
 
-    start_time = unix_time(datetime.datetime.utcnow())
+    start_time = unix_time(utcnow())
 
     set_import_start_time(value=start_time, skip_print=True)
     set_import_end_time(value=None, skip_print=True)
@@ -328,7 +328,7 @@ def import_ctf(backup, erase=True, ignore_overrides=False):
                         if sqlite:
                             direct_table = get_class_by_tablename(table.name)
                             for k, v in entry.items():
-                                if isinstance(v, string_types):
+                                if isinstance(v, str):
                                     # We only want to apply this hack to columns that are expecting a datetime object
                                     try:
                                         is_dt_column = (
@@ -365,7 +365,7 @@ def import_ctf(backup, erase=True, ignore_overrides=False):
                             "db/awards.json",
                         ):
                             requirements = entry.get("requirements")
-                            if requirements and isinstance(requirements, string_types):
+                            if requirements and isinstance(requirements, str):
                                 entry["requirements"] = json.loads(requirements)
 
                         # From v3.1.0 to v3.5.0 FieldEntries could have been varying levels of JSON'ified strings.
@@ -515,7 +515,7 @@ def import_ctf(backup, erase=True, ignore_overrides=False):
 
     # Set config variables to mark import completed
     set_import_start_time(value=start_time, skip_print=True)
-    set_import_end_time(value=unix_time(datetime.datetime.utcnow()), skip_print=True)
+    set_import_end_time(value=unix_time(utcnow()), skip_print=True)
 
 
 def background_import_ctf(backup):

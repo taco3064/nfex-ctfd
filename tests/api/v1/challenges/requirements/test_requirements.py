@@ -1,5 +1,4 @@
 #!/usr/bin/env python
-# -*- coding: utf-8 -*-
 
 from CTFd.models import Users
 from CTFd.utils import set_config

@@ -2,7 +2,6 @@ from marshmallow import fields
 
 from CTFd.models import Notifications
 from CTFd.schemas.base import BaseSchema
-from CTFd.utils import string_types
 
 
 class NotificationSchema(BaseSchema):
@@ -16,7 +15,7 @@ class NotificationSchema(BaseSchema):
 
     def __init__(self, view=None, *args, **kwargs):
         if view:
-            if isinstance(view, string_types):
+            if isinstance(view, str):
                 kwargs["only"] = self.views[view]
             elif isinstance(view, list):
                 # TODO: CTFd 4.0 Passing a list of fields to NotificationSchema as the view will be removed
@@ -25,4 +24,4 @@ class NotificationSchema(BaseSchema):
                 )
                 kwargs["only"] = view
 
-        super(NotificationSchema, self).__init__(*args, **kwargs)
+        super().__init__(*args, **kwargs)

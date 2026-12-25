@@ -1,7 +1,6 @@
 #!/usr/bin/env python
-# -*- coding: utf-8 -*-
 import threading
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 import pytest
 from freezegun import freeze_time
@@ -10,7 +9,8 @@ from sqlalchemy import func, select
 
 from CTFd.config import TestingConfig
 from CTFd.models import Challenges, Fails, Ratelimiteds, Solves
-from CTFd.utils import set_config, text_type
+from CTFd.utils import set_config
+from CTFd.utils.dates import utcnow
 from tests.helpers import (
     create_ctfd,
     destroy_ctfd,
@@ -426,7 +426,7 @@ def test_challenges_with_max_attempts_timeout_ratelimit():
         chal2 = gen_challenge(app.db)
         gen_flag(app.db, challenge_id=chal2.id, content="flag2")
 
-        base_time = datetime.utcnow()
+        base_time = utcnow()
 
         # Submit 5 wrong attempts to challenge 1 (triggers max_attempts ratelimit)
         with freeze_time(base_time):
@@ -616,7 +616,7 @@ def test_challenge_kpm_limit_freeze_time():
         chal_id = chal.id
 
         gen_flag(app.db, challenge_id=chal.id, content="flag")
-        base_time = datetime.utcnow()
+        base_time = utcnow()
 
         # First section: Use API to generate 10 fails + 1 ratelimit
         with freeze_time(base_time):
@@ -676,7 +676,7 @@ def test_that_view_challenges_unregistered_works():
     """Test that view_challenges_unregistered works"""
     app = create_ctfd()
     with app.app_context():
-        chal = gen_challenge(app.db, name=text_type("🐺"))
+        chal = gen_challenge(app.db, name=str("🐺"))
         chal_id = chal.id
         gen_hint(app.db, chal_id)
 

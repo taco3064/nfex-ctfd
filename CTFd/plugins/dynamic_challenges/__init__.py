@@ -62,7 +62,7 @@ class DynamicChallenge(Challenges):
         self.dynamic_function = function_value
 
     def __init__(self, *args, **kwargs):
-        super(DynamicChallenge, self).__init__(**kwargs)
+        super().__init__(**kwargs)
         try:
             self.value = kwargs["initial"]
         except KeyError:

@@ -1,5 +1,3 @@
-# -*- coding: utf-8 -*-
-
 import string
 
 from CTFd.utils.encoding import base64decode, base64encode, hexdecode, hexencode

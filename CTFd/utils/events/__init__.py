@@ -6,17 +6,16 @@ from gevent import Timeout, spawn
 from tenacity import retry, wait_exponential
 
 from CTFd.cache import cache
-from CTFd.utils import string_types
 
 
-class ServerSentEvent(object):
+class ServerSentEvent:
     def __init__(self, data, type=None, id=None):
         self.data = data
         self.type = type
         self.id = id
 
     def __str__(self):
-        if isinstance(self.data, string_types):
+        if isinstance(self.data, str):
             data = self.data
         else:
             data = json.dumps(self.data)
@@ -36,7 +35,7 @@ class ServerSentEvent(object):
         return d
 
 
-class EventManager(object):
+class EventManager:
     def __init__(self):
         self.clients = {}
 
@@ -69,7 +68,7 @@ class EventManager(object):
 
 class RedisEventManager(EventManager):
     def __init__(self):
-        super(EventManager, self).__init__()
+        super().__init__()
         self.client = cache.cache._write_client
         self.clients = {}
 

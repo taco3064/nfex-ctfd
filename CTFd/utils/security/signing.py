@@ -10,8 +10,6 @@ from itsdangerous.exc import (  # noqa: F401
 )
 from itsdangerous.url_safe import URLSafeTimedSerializer
 
-from CTFd.utils import string_types
-
 
 def serialize(data, secret=None):
     if secret is None:
@@ -45,9 +43,9 @@ def hmac(data, secret=None, digest=hashlib.sha1):
     if secret is None:
         secret = current_app.config["SECRET_KEY"]
 
-    if isinstance(data, string_types):
+    if isinstance(data, str):
         data = data.encode("utf-8")
-    if isinstance(secret, string_types):
+    if isinstance(secret, str):
         secret = secret.encode("utf-8")
 
     return _hmac.new(key=secret, msg=data, digestmod=digest).hexdigest()
