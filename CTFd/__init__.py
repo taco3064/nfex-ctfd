@@ -254,7 +254,7 @@ def create_app(config="CTFd.config.Config"):
             # Enable foreign keys for SQLite. This must be before the
             # db.create_all call because tests use the in-memory SQLite
             # database (each connection, including db creation, is a new db).
-            # https://docs.sqlalchemy.org/en/13/dialects/sqlite.html#foreign-key-support
+            # https://docs.sqlalchemy.org/en/21/dialects/sqlite.html#foreign-key-support
             from sqlalchemy import event
             from sqlalchemy.engine import Engine
 
