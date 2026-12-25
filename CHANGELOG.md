@@ -43,6 +43,7 @@
 - The top-level names `BaseQuery` and `Pagination` of `flask_sqlalchemy` are gone. `banal` is no longer installed
 - The models now use the typed style of SQLAlchemy 2. Plugin models written with `db.Model` and `db.Column` need no change
 - A plugin model with its own metaclass must derive that metaclass from `type(db.Model)` instead of `flask_sqlalchemy.model.DefaultMeta`
+- `Flags` and `Tracking` no longer choose a class by `type`, so any text can be stored as a type. A plugin that declares a subclass of one of them with its own `polymorphic_identity` must use the base model and filter by `type` instead. Flag types added through `FLAG_CLASSES` need no change
 
 **Plugins that use SQLAlchemy-Utils directly**
 
