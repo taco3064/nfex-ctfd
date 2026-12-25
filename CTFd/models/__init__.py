@@ -61,7 +61,7 @@ def compile_datetime_mysql(_type, _compiler, **kw):
     """
     This decorator makes the default db.DateTime class always enable fsp to enable millisecond precision
     https://dev.mysql.com/doc/refman/5.7/en/fractional-seconds.html
-    https://docs.sqlalchemy.org/en/14/core/custom_types.html#overriding-type-compilation
+    https://docs.sqlalchemy.org/en/21/core/custom_types.html#overriding-type-compilation
     """
     return "DATETIME(6)"
 
@@ -452,13 +452,12 @@ class Flags(db.Model):
     challenge_id: Mapped[Optional[int]] = mapped_column(
         db.Integer, db.ForeignKey("challenges.id", ondelete="CASCADE")
     )
+    # Free text, not a discriminator that picks a class: plugins may add values
     type: Mapped[Optional[str]] = mapped_column(db.String(80))
     content: Mapped[Optional[str]] = mapped_column(db.Text)
     data: Mapped[Optional[str]] = mapped_column(db.Text)
 
     challenge: Mapped[Optional["Challenges"]] = relationship(back_populates="flags")
-
-    __mapper_args__ = {"polymorphic_on": type}
 
     def __init__(self, *args, **kwargs):
         super(Flags, self).__init__(**kwargs)
@@ -1133,6 +1132,7 @@ class SolutionUnlocks(Unlocks):
 class Tracking(db.Model):
     __tablename__ = "tracking"
     id: Mapped[int] = mapped_column(db.Integer, primary_key=True)
+    # Free text, not a discriminator that picks a class: plugins may add values
     type: Mapped[Optional[str]] = mapped_column(db.String(32))
     ip: Mapped[Optional[str]] = mapped_column(db.String(46))
     user_agent: Mapped[Optional[str]] = mapped_column(db.String(256))
@@ -1147,8 +1147,6 @@ class Tracking(db.Model):
     user: Mapped[Optional["Users"]] = relationship(
         foreign_keys="Tracking.user_id", lazy="select"
     )
-
-    __mapper_args__ = {"polymorphic_on": type}
 
     def __init__(self, *args, **kwargs):
         super(Tracking, self).__init__(**kwargs)

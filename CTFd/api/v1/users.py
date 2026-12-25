@@ -3,7 +3,7 @@ from typing import List
 from flask import abort, request, session
 from flask_restx import Namespace, Resource
 from marshmallow import ValidationError
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 
 from CTFd.api.v1.helpers.request import validate_args
 from CTFd.api.v1.helpers.schemas import sqlalchemy_to_pydantic
@@ -247,16 +247,32 @@ class UserPublic(Resource):
                 400,
             )
 
+        # The type decides the class of a user and a loaded object cannot change
+        # its class, so write a new known type first and load the user again
+        new_type = data.get("type")
+        if (
+            isinstance(new_type, str)
+            and new_type != user.type
+            and new_type in Users.__mapper__.polymorphic_map
+        ):
+            db.session.execute(
+                update(Users).where(Users.id == user.id).values(type=new_type),
+                execution_options={"synchronize_session": False},
+            )
+            db.session.expunge(user)
+            user = db.first_or_404(select(Users).filter_by(id=user_id))
+
         schema = UserSchema(view="admin", instance=user, partial=True)
         try:
             response = schema.load(data)
         except ValidationError as err:
+            # Do not keep a type written above for a refused request
+            db.session.rollback()
             return {"success": False, "errors": err.messages}, 400
 
-        # This generates the response first before actually changing the type
-        # This avoids an error during User type changes where we change
-        # the polymorphic identity resulting in an ObjectDeletedError
-        # https://github.com/CTFd/CTFd/issues/1794
+        # Generate the response before the commit. The commit expires the user,
+        # and it cannot be loaded again if the request stored a type that no
+        # model describes
         response = schema.dump(response)
         db.session.commit()
         db.session.close()

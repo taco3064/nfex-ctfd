@@ -3,7 +3,7 @@ from typing import List
 from flask import request
 from flask_restx import Namespace, Resource
 from marshmallow import ValidationError
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 from CTFd.api.v1.helpers.request import validate_args
 from CTFd.api.v1.helpers.schemas import sqlalchemy_to_pydantic
@@ -213,7 +213,11 @@ class Submission(Resource):
                 date=submission.date,
             )
             db.session.add(solve)
-            submission.type = "discard"
+            db.session.execute(
+                update(Submissions)
+                .where(Submissions.id == submission.id)
+                .values(type="discard")
+            )
             db.session.commit()
 
             # Delete standings cache
@@ -231,7 +235,11 @@ class Submission(Resource):
             if existing_solve:
                 db.session.delete(existing_solve)
 
-            submission.type = "incorrect"
+            db.session.execute(
+                update(Submissions)
+                .where(Submissions.id == submission_id)
+                .values(type="incorrect")
+            )
             db.session.commit()
 
             if existing_solve:
